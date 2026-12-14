@@ -14,6 +14,7 @@
         <div class="relative">
           <Search class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
           <input
+            ref="searchInputRef"
             v-model="searchQuery"
             class="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-10 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground hover:border-hairline-strong"
             :placeholder="t('products.searchBoxPlaceholder')"

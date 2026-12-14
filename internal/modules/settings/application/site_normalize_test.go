@@ -95,6 +95,41 @@ func TestSiteDefaultThemeNormalized(t *testing.T) {
 	}
 }
 
+func TestNavConfigProductsVisibility(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	if got := PublicNavConfig(nil, true)["builtin"].(map[string]interface{})["products"]; got != true {
+		t.Fatalf("products must be visible without a navigation config, got %v", got)
+	}
+	for _, tc := range []struct {
+		builtin map[string]interface{}
+		want    bool
+	}{
+		{map[string]interface{}{"blog": false}, true},
+		{map[string]interface{}{"products": false, "blog": false}, false},
+		{map[string]interface{}{"products": true, "blog": false}, true},
+	} {
+		result, err := svc.UpdateWithEffects(constants.SettingKeyNavConfig, map[string]interface{}{"builtin": tc.builtin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !result.HasEffect(EffectInvalidatePublicConfigCache) {
+			t.Fatal("saving navigation must invalidate the public config cache")
+		}
+		stored, err := svc.GetByKey(constants.SettingKeyNavConfig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		builtin := stored["builtin"].(map[string]interface{})
+		if builtin["products"] != tc.want || builtin["blog"] != false || builtin["notice"] != true {
+			t.Fatalf("saved builtin = %v for input %v, want products = %v", builtin, tc.builtin, tc.want)
+		}
+		public := PublicNavConfig(map[string]interface{}{"builtin": tc.builtin}, true)
+		if got := public["builtin"].(map[string]interface{})["products"]; got != tc.want {
+			t.Fatalf("public products = %v for input %v, want %v", got, tc.builtin, tc.want)
+		}
+	}
+}
+
 func TestGetSiteBrand(t *testing.T) {
 	repo := newMockSettingRepo()
 	svc := NewService(repo)
@@ -792,5 +827,138 @@ func TestNormalizeStorefrontTemplate(t *testing.T) {
 		if got := normalizeStorefrontTemplate(tc.raw); got != tc.want {
 			t.Fatalf("normalizeStorefrontTemplate(%v) = %q, want %q", tc.raw, got, tc.want)
 		}
+	}
+}
+
+func TestSiteNavbarTemplate(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	for _, tc := range []struct {
+		input interface{}
+		want  string
+	}{
+		{nil, ""},
+		{"classic", "classic"},
+		{" vault ", "vault"},
+		{"atelier", "atelier"},
+		{"", ""},
+		{"unknown", ""},
+		{true, ""},
+	} {
+		site := map[string]interface{}{constants.SettingFieldStorefrontTemplate: "vault"}
+		if tc.input != nil {
+			site[constants.SettingFieldNavbarTemplate] = tc.input
+		}
+		result, err := svc.UpdateWithEffects(constants.SettingKeySiteConfig, site)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !result.HasEffect(EffectInvalidatePublicConfigCache) {
+			t.Fatal("saving the navbar template must invalidate the public config cache")
+		}
+		config, err := svc.GetConfig(map[string]interface{}{constants.SettingFieldNavbarTemplate: constants.NavbarTemplateFollow})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := config[constants.SettingFieldStorefrontTemplate]; got != "vault" {
+			t.Fatalf("navbar %v changed storefront_template to %v", tc.input, got)
+		}
+		if got := config[constants.SettingFieldNavbarTemplate]; got != tc.want || result.Value[constants.SettingFieldNavbarTemplate] != tc.want {
+			t.Fatalf("navbar %v: saved %v, merged %v, want %q", tc.input, result.Value[constants.SettingFieldNavbarTemplate], got, tc.want)
+		}
+	}
+}
+
+func TestSiteNavbarAlignment(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	for _, tc := range []struct {
+		input interface{}
+		want  string
+	}{
+		{nil, "center"},
+		{"left", "left"},
+		{"center", "center"},
+		{" right ", "right"},
+		{"", "center"},
+		{"justify", "center"},
+		{false, "center"},
+	} {
+		site := map[string]interface{}{constants.SettingFieldNavbarTemplate: "atelier"}
+		if tc.input != nil {
+			site[constants.SettingFieldNavbarAlignment] = tc.input
+		}
+		saved, err := svc.Update(constants.SettingKeySiteConfig, site)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := saved[constants.SettingFieldNavbarAlignment]; got != tc.want {
+			t.Fatalf("navbar_alignment %v saved as %v, want %q", tc.input, got, tc.want)
+		}
+		config, err := svc.GetConfig(map[string]interface{}{constants.SettingFieldNavbarAlignment: constants.NavbarAlignmentCenter})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := config[constants.SettingFieldNavbarAlignment]; got != tc.want {
+			t.Fatalf("navbar_alignment %v read as %v, want %q", tc.input, got, tc.want)
+		}
+		if got := config[constants.SettingFieldNavbarTemplate]; got != "atelier" {
+			t.Fatalf("navbar_alignment %v changed navbar_template to %v", tc.input, got)
+		}
+	}
+}
+
+func TestQuickSearchBuiltinNavigation(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	for _, tc := range []struct {
+		input map[string]interface{}
+		want  bool
+	}{
+		{map[string]interface{}{}, true},
+		{map[string]interface{}{"quick_search": false}, false},
+		{map[string]interface{}{"quick_search": true}, true},
+		{map[string]interface{}{"quick_search": "invalid"}, true},
+	} {
+		tc.input["products"] = false
+		result, err := svc.UpdateWithEffects(constants.SettingKeyNavConfig, map[string]interface{}{"builtin": tc.input})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !result.HasEffect(EffectInvalidatePublicConfigCache) {
+			t.Fatal("saving navigation must invalidate the public config cache")
+		}
+		nav, err := svc.GetByKey(constants.SettingKeyNavConfig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		builtin := nav["builtin"].(map[string]interface{})
+		if builtin["quick_search"] != tc.want || builtin["products"] != false {
+			t.Fatalf("unexpected saved switches for %v: %v", tc.input, builtin)
+		}
+	}
+}
+
+func TestQuickSearchLegacyFallback(t *testing.T) {
+	svc := NewService(newMockSettingRepo())
+	const legacy = constants.SettingFieldNavbarQuickSearchEnabled
+	if _, err := svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{legacy: false}); err != nil {
+		t.Fatal(err)
+	}
+	// 先保存新版模板配置，再打开导航设置，仍应显示关闭。
+	saved, err := svc.Update(constants.SettingKeySiteConfig, map[string]interface{}{constants.SettingFieldNavbarTemplate: "atelier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldNav := map[string]interface{}{"builtin": map[string]interface{}{"blog": false}}
+	site := map[string]interface{}{legacy: saved[legacy], constants.SettingKeyNavConfig: oldNav}
+	if NavbarQuickSearchEnabled(site) {
+		t.Fatal("legacy disabled setting should survive saving the template")
+	}
+	nav := PublicNavConfig(oldNav, NavbarQuickSearchEnabled(site))
+	builtin := nav["builtin"].(map[string]interface{})
+	if builtin["quick_search"] != false || builtin["blog"] != false {
+		t.Fatalf("unexpected legacy switches: %v", builtin)
+	}
+	site[constants.SettingKeyNavConfig] = map[string]interface{}{"builtin": map[string]interface{}{"quick_search": true}}
+	if !NavbarQuickSearchEnabled(site) {
+		t.Fatal("explicit navigation switch should override the old site setting")
 	}
 }

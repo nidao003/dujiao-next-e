@@ -15,6 +15,7 @@ import { resolveSkuAvailableStock, resolveSkuStockDisplay, type PublicStockDispl
 import { useLocalized, useProductLabels } from './useProduct'
 import { toast } from './useToast'
 import { useAffiliateProductLink } from './useAffiliateProductLink'
+import { useNavConfig } from './useNavConfig'
 
 /**
  * 商品详情页的全部业务逻辑（数据加载、SKU/数量、促销/会员/批发定价、库存约束、
@@ -35,6 +36,7 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
   const userProfileStore = useUserProfileStore()
 
   const { getLocalizedText, siteCurrency, formatPrice } = useLocalized()
+  const { productsEnabled } = useNavConfig()
   const {
     getPurchaseTypeLabel, getFulfillmentTypeLabel, getStockBadgeVariant, getStockStatusLabel,
     hasPromotionPrice, getPromotionPriceAmount, getPromotionSaveAmount,
@@ -730,7 +732,7 @@ export function useProductDetail(options: { onLoaded?: () => void } = {}) {
     // 购买能力
     purchaseType, requiresLogin, requiresSKUSelection, canPurchase, cannotPurchaseReason,
     categoryName, images,
-    backToListTo,
+    productsEnabled, backToListTo,
     // 动作
     addToCart, buyNow, goLogin, loadProduct,
     // 推广返利：复制带推广码的单品链接

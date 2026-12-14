@@ -257,6 +257,7 @@
     "guestOrders": "游客查单",
     "logout": "退出",
     "selectLanguage": "选择语言",
+    "switchLanguage": "切换语言",
     "more": "更多"
   },
   "toast": {
@@ -708,7 +709,7 @@
           "seo": "搜索引擎与社交分享信息，可分语言填写",
           "announcement": "访客进入分销站首页时以弹窗展示的公告",
           "footer": "展示在页面底部的自定义链接",
-          "nav": "控制顶部导航中各入口的显示"
+          "nav": "选择要显示的导航入口。列表模式下，导航栏会自动隐藏“商品中心”入口。"
         },
         "tabs": {
           "brand": "品牌",
@@ -721,6 +722,7 @@
           "navigationDescription": "页脚与导航"
         },
         "nav": {
+          "products": "商品中心",
           "blog": "博客",
           "notice": "公告",
           "about": "关于"

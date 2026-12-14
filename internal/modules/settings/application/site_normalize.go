@@ -47,6 +47,8 @@ func normalizeSiteSetting(value map[string]interface{}) jsonmap.JSON {
 	normalized[constants.SettingFieldSiteCurrency] = normalizeSiteCurrency(value[constants.SettingFieldSiteCurrency])
 	normalized["template_mode"] = normalizeSiteTemplateMode(value["template_mode"])
 	normalized[constants.SettingFieldStorefrontTemplate] = normalizeStorefrontTemplate(value[constants.SettingFieldStorefrontTemplate])
+	normalized[constants.SettingFieldNavbarTemplate] = NormalizeTemplateName(value[constants.SettingFieldNavbarTemplate])
+	normalized[constants.SettingFieldNavbarAlignment] = NormalizeNavbarAlignment(value[constants.SettingFieldNavbarAlignment])
 	normalized[constants.SettingFieldSiteDefaultTheme] = normalizeSiteDefaultTheme(value[constants.SettingFieldSiteDefaultTheme])
 
 	if raw, ok := value["languages"]; ok {
@@ -345,33 +347,69 @@ func normalizeSiteDefaultTheme(raw interface{}) string {
 	}
 }
 
-// normalizeStorefrontTemplate 归一化店面模板，允许 "classic"、"vault" 或 "atelier"，默认 "classic"。
-func normalizeStorefrontTemplate(raw interface{}) string {
-	switch normalizeSettingText(raw) {
-	case constants.StorefrontTemplateVault:
-		return constants.StorefrontTemplateVault
-	case constants.StorefrontTemplateAtelier:
-		return constants.StorefrontTemplateAtelier
+// NormalizeTemplateName 校验店面和导航共用的模板名称。空值允许导航跟随店面。
+func NormalizeTemplateName(raw interface{}) string {
+	switch name := normalizeSettingText(raw); name {
+	case constants.StorefrontTemplateClassic, constants.StorefrontTemplateVault, constants.StorefrontTemplateAtelier:
+		return name
 	default:
-		return constants.StorefrontTemplateDefault
+		return ""
 	}
 }
 
-func normalizeNavConfig(value map[string]interface{}) jsonmap.JSON {
-	// builtin: blog / notice / about 开关，默认 true
-	builtin := map[string]interface{}{
-		"blog":   true,
-		"notice": true,
-		"about":  true,
+func normalizeStorefrontTemplate(raw interface{}) string {
+	if name := NormalizeTemplateName(raw); name != "" {
+		return name
 	}
-	if builtinRaw, ok := value["builtin"].(map[string]interface{}); ok {
-		for _, key := range []string{"blog", "notice", "about"} {
-			if raw, exists := builtinRaw[key]; exists {
-				builtin[key] = settingsvalue.ParseBool(raw)
-			}
+	return constants.StorefrontTemplateDefault
+}
+
+// NormalizeNavbarAlignment 归一化桌面导航栏菜单项的对齐方式，默认居中。
+func NormalizeNavbarAlignment(raw interface{}) string {
+	switch alignment := normalizeSettingText(raw); alignment {
+	case constants.NavbarAlignmentLeft, constants.NavbarAlignmentRight:
+		return alignment
+	default:
+		return constants.NavbarAlignmentCenter
+	}
+}
+
+// NavbarQuickSearchEnabled 优先读取内置导航项，未配置时兼容旧的站点开关。
+func NavbarQuickSearchEnabled(site map[string]interface{}) bool {
+	nav := settingsvalue.ToStringAnyMap(site[constants.SettingKeyNavConfig])
+	builtin := settingsvalue.ToStringAnyMap(nav["builtin"])
+	legacy := settingsvalue.ReadBool(site, constants.SettingFieldNavbarQuickSearchEnabled, true)
+	return settingsvalue.ReadBool(builtin, "quick_search", legacy)
+}
+
+func normalizeNavBuiltin(value interface{}, quickSearchDefault bool) map[string]interface{} {
+	builtin := map[string]interface{}{
+		"products": true,
+		"blog":     true,
+		"notice":   true,
+		"about":    true,
+	}
+	input := settingsvalue.ToStringAnyMap(value)
+	for key := range builtin {
+		if raw, exists := input[key]; exists {
+			builtin[key] = settingsvalue.ParseBool(raw)
 		}
 	}
+	builtin["quick_search"] = settingsvalue.ReadBool(input, "quick_search", quickSearchDefault)
+	return builtin
+}
 
+// PublicNavConfig 为主站和分销站的旧配置补全内置开关，保留各自的自定义导航格式。
+func PublicNavConfig(value interface{}, quickSearchDefault bool) map[string]interface{} {
+	nav := settingsvalue.ToStringAnyMap(value)
+	if nav == nil {
+		nav = map[string]interface{}{"custom_items": []interface{}{}}
+	}
+	nav["builtin"] = normalizeNavBuiltin(nav["builtin"], quickSearchDefault)
+	return nav
+}
+
+func normalizeNavConfig(value map[string]interface{}) jsonmap.JSON {
 	// custom_items: 自定义导航项
 	customItems := make([]interface{}, 0)
 	if itemsRaw, ok := value["custom_items"].([]interface{}); ok {
@@ -446,7 +484,7 @@ func normalizeNavConfig(value map[string]interface{}) jsonmap.JSON {
 	}
 
 	return jsonmap.JSON{
-		"builtin":      builtin,
+		"builtin":      normalizeNavBuiltin(value["builtin"], true),
 		"custom_items": customItems,
 	}
 }

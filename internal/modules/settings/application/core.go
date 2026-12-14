@@ -2,6 +2,7 @@ package settingsapp
 
 import (
 	"github.com/dujiao-next/internal/config"
+	"github.com/dujiao-next/internal/constants"
 	settingscontract "github.com/dujiao-next/internal/modules/settings/contract"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 )
@@ -75,6 +76,19 @@ func (s *Service) UpdateWithEffects(key string, value map[string]interface{}) (U
 	normalized := s.registry.Normalize(key, jsonmap.JSON(value))
 	if err := s.registry.Validate(key, normalized); err != nil {
 		return UpdateResult{}, err
+	}
+
+	// 站点设置整行替换。旧站若先保存模板，不能丢掉尚未迁入内置导航的关闭状态。
+	if key == constants.SettingKeySiteConfig {
+		if _, supplied := value[constants.SettingFieldNavbarQuickSearchEnabled]; !supplied {
+			previous, err := s.GetByKey(key)
+			if err != nil {
+				return UpdateResult{}, err
+			}
+			if !NavbarQuickSearchEnabled(previous) {
+				normalized[constants.SettingFieldNavbarQuickSearchEnabled] = false
+			}
+		}
 	}
 
 	stored, err := s.repo.Upsert(key, normalized)

@@ -7,6 +7,7 @@
           <div class="relative min-w-0 flex-1">
             <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
+              ref="searchInputRef"
               v-model="searchQuery"
               type="search"
               class="catalog-search theme-float h-10 w-full rounded-full bg-card pl-10 pr-10 text-sm lg:bg-secondary lg:shadow-none text-foreground transition-shadow placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
