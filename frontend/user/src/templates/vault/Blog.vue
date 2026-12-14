@@ -11,6 +11,13 @@
       <Button v-if="searchKeyword" type="button" variant="ghost" size="sm" class="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-full" @click="searchKeyword = ''">{{ t('blog.searchClear') }}</Button>
     </div>
 
+    <PostCategoryFilter
+      class="mb-7"
+      :categories="categories"
+      :selected-category-id="selectedCategoryId"
+      @select="selectCategory"
+    />
+
     <!-- Loading -->
     <div v-if="loading" class="grid gap-5 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
       <div v-for="i in 6" :key="i" class="h-[280px] rounded-xl border bg-card opacity-50"></div>
@@ -63,11 +70,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getImageUrl } from '../../utils/image'
 import { usePostList } from '../../composables/usePostList'
+import PostCategoryFilter from '../../components/PostCategoryFilter.vue'
 
 const { t } = useI18n()
 
 const {
-  loading, posts, currentPage, totalPages, searchKeyword,
+  loading, posts, currentPage, totalPages, searchKeyword, categories, selectedCategoryId, selectCategory,
   getLocalizedText, formatDate, changePage,
 } = usePostList('blog', { title: () => t('nav.blog'), canonicalPath: '/blog' })
 </script>
