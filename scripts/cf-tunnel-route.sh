@@ -124,9 +124,15 @@ print(json.dumps({"config": config}))
         exit 1
       fi
       TARGET="${CF_TUNNEL_ID}.cfargotunnel.com"
-      RECORDS_JSON="$(cf_api GET "/zones/${ZONE_ID}/dns_records?type=CNAME&name=${HOSTNAME_ARG}")"
+      RECORDS_JSON="$(cf_api GET "/zones/${ZONE_ID}/dns_records?name=${HOSTNAME_ARG}")"
       DNS_BODY="$(python3 -c 'import json,sys; print(json.dumps({"type":"CNAME","name":sys.argv[1],"content":sys.argv[2],"proxied":True,"ttl":1,"comment":"managed by cf-tunnel-route.sh"}))' "$HOSTNAME_ARG" "$TARGET")"
-      RECORD_ID="$(python3 -c 'import json,sys; r=json.load(sys.stdin)["result"]; print(r[0]["id"] if r else "")' <<<"$RECORDS_JSON")"
+      RECORD_ID="$(python3 -c '
+import json, sys
+records = json.load(sys.stdin)["result"] or []
+for r in records:
+    if r["type"] != "CNAME":
+        sys.exit("Error: {} record already exists for {}; resolve conflict before creating CNAME".format(r["type"], r["name"]))
+print(records[0]["id"] if records else "")' <<<"$RECORDS_JSON")"
       if [[ -n "$RECORD_ID" ]]; then
         cf_api PUT "/zones/${ZONE_ID}/dns_records/${RECORD_ID}" "$DNS_BODY" >/dev/null
         echo "DNS CNAME updated: ${HOSTNAME_ARG} -> ${TARGET} (proxied)"
