@@ -1,21 +1,34 @@
 #!/usr/bin/env bash
 # Manage per-project public hostnames on the shared Cloudflare Tunnel + DNS.
 # Usage:
-#   CF_API_TOKEN=... ./scripts/cf-tunnel-route.sh list
-#   CF_API_TOKEN=... ./scripts/cf-tunnel-route.sh add blog.tyforge.com http://127.0.0.1:8081
-#   CF_API_TOKEN=... ./scripts/cf-tunnel-route.sh remove blog.tyforge.com
+#   ./scripts/cf-tunnel-route.sh list
+#   ./scripts/cf-tunnel-route.sh add blog.example.com http://127.0.0.1:8081
+#   ./scripts/cf-tunnel-route.sh remove blog.example.com
+# Credentials & IDs come from env vars, or fall back to OV private credential `cloudflare`.
 set -euo pipefail
+
+ov_field() {
+  command -v ov >/dev/null 2>&1 || return 0
+  ov privacy resolve credential cloudflare "$1" -o json 2>/dev/null \
+    | python3 -c 'import sys,json
+try:
+    d = json.load(sys.stdin).get("result")
+    print((d.get("value", "") if isinstance(d, dict) else str(d or "")).strip())
+except Exception:
+    pass' 2>/dev/null || true
+}
 
 ACTION="${1:-list}"
 HOSTNAME_ARG="${2:-}"
 SERVICE_ARG="${3:-}"
 
-CF_ACCOUNT_ID="${CF_ACCOUNT_ID:-c6b0c13d521efda8c2bf102dbcfcbafa}"
-CF_TUNNEL_ID="${CF_TUNNEL_ID:-ae469214-dd66-496e-9d50-4bf0491f0546}"
-ROOT_DOMAIN="${CF_ROOT_DOMAIN:-tyforge.com}"
+CF_API_TOKEN="${CF_API_TOKEN:-$(ov_field api_token)}"
+CF_ACCOUNT_ID="${CF_ACCOUNT_ID:-$(ov_field account_id)}"
+CF_TUNNEL_ID="${CF_TUNNEL_ID:-$(ov_field tunnel_id)}"
+ROOT_DOMAIN="${CF_ROOT_DOMAIN:-$(ov_field root_domain)}"
 
-if [[ -z "${CF_API_TOKEN:-}" ]]; then
-  echo "Error: CF_API_TOKEN is required." >&2
+if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ACCOUNT_ID:-}" || -z "${CF_TUNNEL_ID:-}" || -z "${ROOT_DOMAIN:-}" ]]; then
+  echo "Error: CF_API_TOKEN, CF_ACCOUNT_ID, CF_TUNNEL_ID and CF_ROOT_DOMAIN must be set via env or OV credential 'cloudflare'." >&2
   exit 1
 fi
 if ! command -v python3 >/dev/null 2>&1; then
@@ -77,7 +90,7 @@ for rule in (data.get("config") or {}).get("ingress", []):
     ;;
   add|remove)
     if [[ -z "$HOSTNAME_ARG" ]]; then
-      echo "Usage: $0 $ACTION <hostname.tyforge.com> [http://127.0.0.1:PORT]" >&2
+      echo "Usage: $0 $ACTION <hostname.subdomain> [http://127.0.0.1:PORT]" >&2
       exit 1
     fi
     validate_hostname "$HOSTNAME_ARG"
