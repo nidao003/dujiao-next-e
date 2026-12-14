@@ -1,4 +1,7 @@
 import { useAppStore } from '../stores/app'
+import { isTemplate, resolveNavbarTemplate, type StorefrontTemplate } from './templateNames'
+
+export { STOREFRONT_TEMPLATES, type StorefrontTemplate } from './templateNames'
 
 /**
  * 店面模板系统（站长全局切换 · 渐进并行迁移）
@@ -8,47 +11,48 @@ import { useAppStore } from '../stores/app'
  *   独立模板缺页时自动回退 classic，并通过各自 Layout/CSS 令牌统一整站视觉。
  */
 
-export type StorefrontTemplate = 'classic' | 'vault' | 'atelier'
-
-export const STOREFRONT_TEMPLATES: StorefrontTemplate[] = ['classic', 'vault', 'atelier']
 export const DEFAULT_TEMPLATE: StorefrontTemplate = 'classic'
 
 const OVERRIDE_KEY = 'dj-storefront-template'
 // 站点配置是异步拿到的；记住上次生效的模板，配置返回前先按它渲染，避免每次打开都先闪一下 classic 外壳
 const REMEMBER_KEY = 'dj-storefront-template-last'
 
-const isTemplate = (value: unknown): value is StorefrontTemplate =>
-    typeof value === 'string' && (STOREFRONT_TEMPLATES as string[]).includes(value)
+const NAVBAR_KEY = 'dj-navbar-template-last'
 
-const readOverride = (): StorefrontTemplate | null => {
+const readStoredTemplate = (key: string): StorefrontTemplate | null => {
     try {
-        const value = localStorage.getItem(OVERRIDE_KEY)
+        const value = localStorage.getItem(key)
         return isTemplate(value) ? value : null
     } catch {
         return null
     }
 }
 
-const readRemembered = (): StorefrontTemplate | null => {
-    try {
-        const value = localStorage.getItem(REMEMBER_KEY)
-        return isTemplate(value) ? value : null
-    } catch {
-        return null
-    }
-}
+const readOverride = () => readStoredTemplate(OVERRIDE_KEY)
+let rememberedTemplate = readStoredTemplate(REMEMBER_KEY)
+let rememberedNavbar = readStoredTemplate(NAVBAR_KEY)
 
-let rememberedTemplate = typeof window === 'undefined' ? null : readRemembered()
-
-/** 站点配置返回后调用：记住这次生效的模板，供下次打开时在配置返回前使用。 */
-export const rememberTemplate = (value: unknown): void => {
-    if (!isTemplate(value) || value === rememberedTemplate) return
-    rememberedTemplate = value
+/** 配置加载前沿用上次的样式，避免刷新时闪现另一套导航。只有独立选中的导航需要记住。 */
+export const rememberTemplates = (storefront: unknown, navbar: unknown): void => {
+    const selected = isTemplate(navbar) ? navbar : null
     try {
-        localStorage.setItem(REMEMBER_KEY, value)
+        if (isTemplate(storefront) && storefront !== rememberedTemplate) {
+            rememberedTemplate = storefront
+            localStorage.setItem(REMEMBER_KEY, storefront)
+        }
+        if (selected !== rememberedNavbar) {
+            rememberedNavbar = selected
+            if (selected) localStorage.setItem(NAVBAR_KEY, selected)
+            else localStorage.removeItem(NAVBAR_KEY)
+        }
     } catch {
         /* localStorage 不可用时忽略 */
     }
+}
+
+export const getNavbarTemplate = (storefront: StorefrontTemplate): StorefrontTemplate => {
+    const config = useAppStore().config
+    return resolveNavbarTemplate(config ? config.navbar_template : rememberedNavbar, storefront)
 }
 
 /** 站点配置返回之前，是否已经知道该用哪套模板（预览覆盖或上次访问的记录）。 */

@@ -1,8 +1,15 @@
 <template>
-  <div id="app" class="min-h-screen bg-background text-foreground flex flex-col">
+  <div id="app" class="min-h-screen bg-background text-foreground flex flex-col" :class="{ 'pb-14 lg:pb-0': showBottomNav }">
     <!-- 首次访问还不知道站点用哪套模板时先不渲染外壳，等配置返回（见 shellReady） -->
     <template v-if="shellReady">
-      <!-- vault 模板：自带顶栏/页脚的外壳包裹页面（控制台仍走下方分支） -->
+      <!-- 导航样式只决定布局，配色继承店面在 body 上设置的主题。 -->
+      <template v-if="!isResellerConsole">
+        <VaultNavbar v-if="navbarTemplate === 'vault'" />
+        <AtelierNavbar v-else-if="navbarTemplate === 'atelier'" />
+        <Navbar v-else />
+        <MobileBottomNav v-if="showBottomNav" />
+      </template>
+
       <VaultLayout v-if="activeTemplate === 'vault' && !isResellerConsole">
         <ErrorBoundary>
           <RouterView v-slot="{ Component }">
@@ -13,7 +20,6 @@
         </ErrorBoundary>
       </VaultLayout>
 
-      <!-- atelier 模板：Prism 精密科技外壳（悬浮导航 + 点阵画布 + 靛蓝令牌） -->
       <AtelierLayout v-else-if="activeTemplate === 'atelier' && !isResellerConsole">
         <ErrorBoundary>
           <RouterView v-slot="{ Component }">
@@ -24,10 +30,8 @@
         </ErrorBoundary>
       </AtelierLayout>
 
-      <!-- classic 模板 / 分销控制台（保持原有结构不变） -->
       <template v-else>
-        <Navbar v-if="!isResellerConsole" />
-        <main class="flex-1" :class="isResellerConsole ? '' : 'pb-14 lg:pb-0'">
+        <main class="flex-1">
           <ErrorBoundary>
             <RouterView v-slot="{ Component }">
               <Transition name="page-fade" mode="out-in">
@@ -38,7 +42,6 @@
         </main>
         <Footer v-if="!isResellerConsole" />
         <BackToTop v-if="!isResellerConsole" />
-        <MobileBottomNav v-if="!isResellerConsole" />
       </template>
     </template>
 
@@ -52,7 +55,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
-import { getActiveTemplate, hasTemplateHint, rememberTemplate } from './templates/registry'
+import { getActiveTemplate, getNavbarTemplate, hasTemplateHint, rememberTemplates } from './templates/registry'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
 import Loading from './components/Loading.vue'
@@ -62,7 +65,9 @@ import ErrorBoundary from './components/ErrorBoundary.vue'
 import BackToTop from './components/BackToTop.vue'
 import MobileBottomNav from './components/MobileBottomNav.vue'
 
-// 独立模板外壳按需加载，classic 用户不会拉取其 chunk/样式
+// 仅加载所选店面和导航的组件与样式。
+const VaultNavbar = defineAsyncComponent(() => import('./templates/vault/layout/VaultNavbar.vue'))
+const AtelierNavbar = defineAsyncComponent(() => import('./templates/atelier/layout/AtelierNavbar.vue'))
 const VaultLayout = defineAsyncComponent(() => import('./templates/vault/layout/VaultLayout.vue'))
 const AtelierLayout = defineAsyncComponent(() => import('./templates/atelier/layout/AtelierLayout.vue'))
 
@@ -72,6 +77,10 @@ const route = useRoute()
 const isResellerConsole = computed(() => route.meta.resellerConsole === true)
 // getActiveTemplate 读取 appStore.config（响应式），config 加载后会重新计算
 const activeTemplate = computed(() => getActiveTemplate())
+const navbarTemplate = computed(() => getNavbarTemplate(activeTemplate.value))
+// 数字保险库的操作入口都在顶栏。精密科技的详情页底部由购买栏占用。
+const showBottomNav = computed(() => !isResellerConsole.value && navbarTemplate.value !== 'vault'
+  && !(activeTemplate.value === 'atelier' && route.name === 'product-detail'))
 
 // 模板来自异步的站点配置。已有线索（预览覆盖 / 上次访问记住的模板）时立即渲染外壳；
 // 首次访问则等配置返回再渲染，避免先闪一下 classic 外壳。配置加载失败时由首个路由就绪兜底
@@ -81,7 +90,9 @@ if (!shellReady.value) {
   watch(() => appStore.config, (config) => { if (config) shellReady.value = true }, { immediate: true })
   void useRouter().isReady().catch(() => {}).finally(() => { shellReady.value = true })
 }
-watch(() => appStore.config?.storefront_template, (value) => rememberTemplate(value), { immediate: true })
+watch(() => appStore.config, (config) => {
+  if (config) rememberTemplates(config.storefront_template, config.navbar_template)
+}, { immediate: true })
 </script>
 
 <style>

@@ -414,7 +414,8 @@ const snapshot = ref<ResellerSiteConfigSnapshotData | null>(null)
 const activeLocale = ref<ResellerLocale>('zh-CN')
 const activeSection = ref('brand')
 const baseline = ref('')
-const builtinNavKeys = ['blog', 'notice', 'about']
+const builtinNavDefaults = { products: true, blog: true, notice: true, about: true }
+const builtinNavKeys = Object.keys(builtinNavDefaults)
 
 const localeLabels: Record<string, string> = { 'zh-CN': '简体', 'zh-TW': '繁體', 'en-US': 'EN' }
 
@@ -513,7 +514,7 @@ const createBlankForm = (): ResellerSiteConfigPayload => ({
     },
     footer_links: [],
     nav_config: {
-        builtin: { blog: true, notice: true, about: true },
+        builtin: { ...builtinNavDefaults },
         custom_items: [],
     },
 })
@@ -567,7 +568,7 @@ const assignForm = (config?: ResellerSiteConfigData) => {
         }
         next.footer_links = normalizeFooterLinksForForm(config.footer_links)
         next.nav_config = {
-            builtin: { blog: true, notice: true, about: true, ...(config.nav_config?.builtin || {}) },
+            builtin: { ...builtinNavDefaults, ...config.nav_config?.builtin },
             custom_items: normalizeFooterLinksForForm(config.nav_config?.custom_items),
         }
     }

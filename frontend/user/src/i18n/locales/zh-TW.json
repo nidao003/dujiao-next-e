@@ -309,6 +309,7 @@
     "guestOrders": "遊客查單",
     "logout": "退出",
     "selectLanguage": "選擇語言",
+    "switchLanguage": "切換語言",
     "more": "更多"
   },
   "toast": {
@@ -760,7 +761,7 @@
           "seo": "搜尋引擎與社交分享資訊，可分語言填寫",
           "announcement": "訪客進入分銷站首頁時以彈窗展示的公告",
           "footer": "展示在頁面底部的自訂連結",
-          "nav": "控制頂部導航中各入口的顯示"
+          "nav": "選擇要顯示的導航項目。列表模式下，導航列會自動隱藏「商品中心」入口。"
         },
         "tabs": {
           "brand": "品牌",
@@ -773,6 +774,7 @@
           "navigationDescription": "頁腳與導覽"
         },
         "nav": {
+          "products": "商品中心",
           "blog": "部落格",
           "notice": "公告",
           "about": "關於"

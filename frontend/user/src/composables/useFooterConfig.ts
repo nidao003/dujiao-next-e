@@ -6,7 +6,7 @@ import { getImageUrl } from '../utils/image'
 import { getLocalizedText } from '../utils/resellerSiteConfig'
 
 /**
- * 站点页脚与品牌共享配置（classic Footer 与 atelier Layout 共用）。
+ * 站点页脚与品牌共享配置。
  *
  * 统一从 appStore.config 解析品牌名称/Logo/简介、快捷导航、联系方式与自定义页脚链接，
  * 避免各模板各自复制解析逻辑导致新增配置项时漏改。
@@ -33,18 +33,19 @@ export interface FooterCustomLink {
 export interface UseFooterConfigOptions {
   /** 是否在快捷链接中包含公告入口（默认 false，保持 classic 既有展示） */
   includeNotice?: boolean
+  fallbackSiteName?: string
 }
 
 export const useFooterConfig = (options: UseFooterConfigOptions = {}) => {
   const appStore = useAppStore()
-  const { isListMode, blogEnabled, noticeEnabled, aboutEnabled } = useNavConfig()
+  const { showProductsNav, blogEnabled, noticeEnabled, aboutEnabled } = useNavConfig()
 
   const config = computed(() => appStore.config)
   const currentYear = new Date().getFullYear()
 
   const brandSiteName = computed(() => {
     const siteName = config.value?.brand?.site_name
-    return typeof siteName === 'string' && siteName.trim() ? siteName.trim() : 'Dujiao-Next'
+    return typeof siteName === 'string' && siteName.trim() ? siteName.trim() : options.fallbackSiteName || 'Dujiao-Next'
   })
 
   const brandInitial = computed(() => Array.from(brandSiteName.value)[0]?.toUpperCase() || 'D')
@@ -71,7 +72,7 @@ export const useFooterConfig = (options: UseFooterConfigOptions = {}) => {
 
   const quickLinks = computed<FooterQuickLink[]>(() => {
     const items: FooterQuickLink[] = [{ path: '/', label: 'nav.home', icon: Home }]
-    if (!isListMode.value) {
+    if (showProductsNav.value) {
       items.push({ path: '/products', label: 'nav.products', icon: LayoutGrid })
     }
     if (blogEnabled.value) {

@@ -100,7 +100,7 @@ const initFiltersFromQuery = () => {
 }
 
 const pageSizeOptions = [10, 20, 50, 100]
-const navBuiltinKeys = ['blog', 'notice', 'about']
+const navBuiltinKeys = ['products', 'blog', 'notice', 'about']
 
 const activeTab = ref<'brand' | 'announcement' | 'support' | 'seo' | 'footer' | 'nav'>('brand')
 const activeLocale = ref<ResellerLocale>('zh-CN')
@@ -140,6 +140,7 @@ const createBlankForm = (): ResellerSiteConfigForm => ({
   footer_links: [],
   nav_config: {
     builtin: {
+      products: true,
       blog: true,
       notice: true,
       about: true,
@@ -167,6 +168,7 @@ const normalizeConfigForForm = (row: AdminResellerSiteConfig): ResellerSiteConfi
   const seo = row.seo || {}
   const navConfig = row.nav_config || {}
   const builtin = {
+    products: navConfig.builtin?.products !== false,
     blog: navConfig.builtin?.blog !== false,
     notice: navConfig.builtin?.notice !== false,
     about: navConfig.builtin?.about !== false,
@@ -229,11 +231,12 @@ const buildPayload = (): AdminResellerSiteConfigPayload => ({
     .filter((item) => item.url || Object.values(item.name).some((value) => value.trim())),
   nav_config: {
     builtin: {
+      products: form.nav_config.builtin.products !== false,
       blog: form.nav_config.builtin.blog !== false,
       notice: form.nav_config.builtin.notice !== false,
       about: form.nav_config.builtin.about !== false,
     },
-    custom_items: [],
+    custom_items: selectedRow.value?.nav_config?.custom_items ?? [],
   },
 })
 
@@ -586,9 +589,10 @@ onMounted(() => {
 
           <!-- 导航 -->
           <TabsContent value="nav" class="mt-4 space-y-3">
+            <p class="text-xs text-muted-foreground">{{ t('admin.settings.navigation.builtin.subtitle') }}</p>
             <div v-for="key in navBuiltinKeys" :key="key" class="flex items-center justify-between rounded-md border border-border px-3 py-2">
-              <span class="text-sm text-foreground">{{ t(`admin.resellerSiteConfigs.navItems.${key}`) }}</span>
-              <Switch v-model="form.nav_config.builtin[key]" />
+              <Label :for="`reseller-nav-${key}`" class="text-sm text-foreground">{{ t(`admin.resellerSiteConfigs.navItems.${key}`) }}</Label>
+              <Switch :id="`reseller-nav-${key}`" v-model="form.nav_config.builtin[key]" />
             </div>
           </TabsContent>
         </Tabs>

@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { productAPI, categoryAPI } from '../api'
 import { buildCategoryGroups, createCategoryMap, normalizeCategoryParentId, type PublicCategory } from '../utils/category'
@@ -28,6 +28,7 @@ export function useProductList(options: UseProductListOptions = {}) {
   const products = ref<any[]>([])
   const categories = ref<PublicCategory[]>([])
   const selectedCategory = ref<number | null>(null)
+  const searchInputRef = useTemplateRef<HTMLInputElement>('searchInputRef')
   const searchQuery = ref('')
   const currentPage = ref(1)
   const pageSize = ref(defaultPageSize)
@@ -37,6 +38,22 @@ export function useProductList(options: UseProductListOptions = {}) {
 
   const categoryGroups = computed(() => buildCategoryGroups(categories.value))
   const categoryMap = computed(() => createCategoryMap(categories.value))
+
+  // 只在当前模板渲染了搜索框时监听快捷检索。Vault 卡片首页没有搜索框。
+  watch(searchInputRef, (input, _, onCleanup) => {
+    if (!input) return
+    const focusSearchInput = () => {
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      input.focus({ preventScroll: true })
+    }
+    window.addEventListener('atelier:focus-search', focusSearchInput)
+    onCleanup(() => window.removeEventListener('atelier:focus-search', focusSearchInput))
+    if (history.state?.focusSearch) {
+      // 跨页检索只聚焦一次，刷新和后退时不再触发。
+      history.replaceState({ ...history.state, focusSearch: false }, '')
+      void nextTick(focusSearchInput)
+    }
+  }, { flush: 'post' })
 
   let initializing = true
   // 记录最近一次真正用于请求的页码/关键词，URL 监听据此判断是否需要重新加载。

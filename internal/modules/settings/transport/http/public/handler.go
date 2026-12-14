@@ -9,6 +9,7 @@ import (
 
 	"github.com/dujiao-next/internal/constants"
 	reseller "github.com/dujiao-next/internal/modules/reseller/contract"
+	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"github.com/dujiao-next/internal/platform/http/response"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 	"github.com/dujiao-next/internal/version"
@@ -130,6 +131,8 @@ func (h *Handler) GetConfig(c *gin.Context) {
 		"languages":                              append([]string(nil), constants.SupportedLocales...),
 		constants.SettingFieldSiteCurrency:       constants.SiteCurrencyDefault,
 		constants.SettingFieldStorefrontTemplate: constants.StorefrontTemplateDefault,
+		constants.SettingFieldNavbarTemplate:     constants.NavbarTemplateFollow,
+		constants.SettingFieldNavbarAlignment:    constants.NavbarAlignmentCenter,
 		constants.SettingFieldSiteDefaultTheme:   constants.SiteThemeDefault,
 		"contact": map[string]interface{}{
 			"telegram": "https://telegram.me/dujiaoka",
@@ -143,9 +146,8 @@ func (h *Handler) GetConfig(c *gin.Context) {
 
 	var cached map[string]interface{}
 	if hit, err := h.cache.GetJSON(c.Request.Context(), cacheKey, &cached); err == nil && hit {
-		cached["server_time"] = time.Now().UnixMilli()
-		cached["app_version"] = version.Version
-		response.Success(c, cached)
+		cached["nav_config"] = settingsapp.PublicNavConfig(cached["nav_config"], settingsapp.NavbarQuickSearchEnabled(cached))
+		respondConfig(c, cached)
 		return
 	}
 
@@ -216,15 +218,9 @@ func (h *Handler) GetConfig(c *gin.Context) {
 	data["email_domain_allowlist_enabled"] = enabled
 	data["allowed_email_domains"] = allowedDomains
 
-	navConfigVal, _ := h.settings.GetByKey(constants.SettingKeyNavConfig)
-	if navConfigVal != nil {
-		data["nav_config"] = navConfigVal
-	} else {
-		data["nav_config"] = map[string]interface{}{
-			"builtin":      map[string]interface{}{"blog": true, "notice": true, "about": true},
-			"custom_items": make([]interface{}, 0),
-		}
-	}
+	data["nav_config"], _ = h.settings.GetByKey(constants.SettingKeyNavConfig)
+	// 分销站可能替换整份导航，缺少该项时仍沿用主站的快速检索配置。
+	quickSearchEnabled := settingsapp.NavbarQuickSearchEnabled(data)
 
 	if announcement, ok := h.settings.GetActiveHomeAnnouncement(); ok {
 		data["announcement"] = announcement
@@ -241,7 +237,16 @@ func (h *Handler) GetConfig(c *gin.Context) {
 		data["tenant"] = map[string]interface{}{"mode": "main", "host": tenant.Host}
 	}
 
+	data["nav_config"] = settingsapp.PublicNavConfig(data["nav_config"], quickSearchEnabled)
 	_ = h.cache.SetJSON(c.Request.Context(), cacheKey, data, publicConfigCacheTTL)
+	respondConfig(c, data)
+}
+
+func respondConfig(c *gin.Context, data map[string]interface{}) {
+	// 兼容旧站点配置及升级前写入的缓存，未指定导航时由前台跟随当前模板。
+	data[constants.SettingFieldNavbarTemplate] = settingsapp.NormalizeTemplateName(data[constants.SettingFieldNavbarTemplate])
+	data[constants.SettingFieldNavbarAlignment] = settingsapp.NormalizeNavbarAlignment(data[constants.SettingFieldNavbarAlignment])
+	delete(data, constants.SettingFieldNavbarQuickSearchEnabled)
 	data["server_time"] = time.Now().UnixMilli()
 	data["app_version"] = version.Version
 	response.Success(c, data)

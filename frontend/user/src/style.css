@@ -50,6 +50,8 @@
   --color-popover: var(--ui-bg-elevated);
   --color-popover-foreground: var(--ui-text-primary);
   --color-primary-foreground: var(--ui-text-on-accent);
+  --color-nav-primary: var(--ui-nav-primary, var(--ui-accent));
+  --color-nav-primary-foreground: var(--ui-nav-on-primary, var(--ui-text-on-accent));
   --color-secondary: var(--ui-bg-soft);
   --color-secondary-foreground: var(--ui-text-primary);
   --color-muted: var(--ui-bg-muted);
@@ -115,6 +117,9 @@
   --ui-shadow-3: 0 30px 64px -34px rgba(0, 0, 0, 0.36);
   --ui-shadow-soft: 0 12px 30px -24px rgba(0, 0, 0, 0.28);
   --ui-shadow-card: 0 24px 52px -32px rgba(0, 0, 0, 0.35);
+  --ui-shadow-float: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 28px -14px rgba(0, 0, 0, 0.14);
+  --ui-shadow-navbar: var(--ui-shadow-float);
+  --ui-navbar-border: none;
   --ui-leading-display: 1.1;
   --ui-leading-title: 1.2;
   --ui-leading-body: 1.62;
@@ -192,6 +197,7 @@
   --ui-shadow-3: 0 36px 76px -34px rgba(0, 0, 0, 0.84);
   --ui-shadow-soft: 0 22px 46px -30px rgba(0, 0, 0, 0.78);
   --ui-shadow-card: 0 30px 70px -34px rgba(0, 0, 0, 0.88);
+  --ui-shadow-navbar: var(--ui-shadow-soft);
 
   /* Warm accent colors (dark) */
   --ui-accent-warm: #fbbf24;
@@ -213,6 +219,18 @@ html,
 body {
   background-color: var(--ui-bg-page);
   color: var(--ui-text-primary);
+}
+
+/* 经典店面的实心按钮和选中项使用墨色。导航及挂到 body 的菜单共用这一配色。 */
+body:not(.vault-tokens):not(.atelier-tokens) {
+  --ui-nav-primary: var(--ui-text-primary);
+  --ui-nav-on-primary: var(--ui-bg-page);
+}
+
+/* 店面决定导航使用阴影还是实线，线色跟随该店面的亮暗主题。 */
+body:is(.vault-tokens, .atelier-tokens) {
+  --ui-shadow-navbar: none;
+  --ui-navbar-border: 1px solid var(--ui-border);
 }
 
 html[data-telegram-mini-app="true"],
@@ -399,10 +417,15 @@ html[data-telegram-mini-app="true"] body {
     border-radius: var(--ui-radius-sm);
   }
 
-  /* Animation classes */
+  /* 通栏只分隔底部，悬浮导航沿胶囊轮廓描边。 */
+  .theme-navbar {
+    border-bottom: var(--ui-navbar-border);
+    box-shadow: var(--ui-shadow-navbar);
+  }
+
   /* 无边框浮起的表面：亮色靠柔和阴影，暗色靠一圈细描边 */
   .theme-float {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 28px -14px rgba(0, 0, 0, 0.14);
+    box-shadow: var(--ui-shadow-float);
   }
 
   .dark .theme-float {

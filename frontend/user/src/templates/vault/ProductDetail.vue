@@ -15,8 +15,10 @@
       <nav class="flex flex-wrap items-center gap-1.5 py-5 pb-2 text-[13.5px] font-semibold text-muted-foreground">
         <RouterLink to="/" class="hover:text-primary">{{ t('nav.home') }}</RouterLink>
         <ChevronRight class="h-4 w-4 flex-none" />
-        <RouterLink to="/products" class="hover:text-primary">{{ t('nav.products') }}</RouterLink>
-        <ChevronRight class="h-4 w-4 flex-none" />
+        <template v-if="productsEnabled">
+          <RouterLink to="/products" class="hover:text-primary">{{ t('nav.products') }}</RouterLink>
+          <ChevronRight class="h-4 w-4 flex-none" />
+        </template>
         <span class="text-foreground">{{ getLocalizedText(product.title) }}</span>
       </nav>
 
@@ -299,7 +301,7 @@ const {
   quantityEffectiveLimit, quantityEffectiveMin, handleQuantityInput,
   requiresLogin, requiresSKUSelection, canPurchase, cannotPurchaseReason,
   categoryName, images,
-  backToListTo,
+  productsEnabled, backToListTo,
   addToCart, buyNow, goLogin, loadProduct,
   canShareAffiliateLink, copyAffiliateLink, affiliateRateHint,
   mobileBarShowMemberPrice, mobileBarMemberPriceDisplay,

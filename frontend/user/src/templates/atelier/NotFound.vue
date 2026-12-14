@@ -15,7 +15,7 @@
             {{ t('notFoundPage.quickLinksTitle') }}
           </p>
           <div class="flex flex-wrap gap-2">
-            <RouterLink to="/products" class="theme-pill-link">
+            <RouterLink v-if="productsEnabled" to="/products" class="theme-pill-link">
               <ShoppingBag class="mr-1 h-3.5 w-3.5 opacity-70" />
               {{ t('nav.products') }}
             </RouterLink>
@@ -54,5 +54,5 @@ import { Button } from '@/components/ui/button'
 import { useNotFound } from '../../composables/useNotFound'
 
 const { t } = useI18n()
-const { brandSiteName, goBack } = useNotFound()
+const { brandSiteName, productsEnabled, goBack } = useNotFound()
 </script>

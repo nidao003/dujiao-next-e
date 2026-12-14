@@ -1,3 +1,13 @@
+@import '@fontsource/rubik/latin-400.css';
+@import '@fontsource/rubik/latin-500.css';
+@import '@fontsource/rubik/latin-600.css';
+@import '@fontsource/rubik/latin-700.css';
+@import '@fontsource/rubik/latin-800.css';
+@import '@fontsource/nunito-sans/latin-400.css';
+@import '@fontsource/nunito-sans/latin-500.css';
+@import '@fontsource/nunito-sans/latin-600.css';
+@import '@fontsource/nunito-sans/latin-700.css';
+
 /* =========================================================================
    D&J Studio — vault 模板设计令牌（"数字礼券店" v2）
    方向: Vibrant & Block-based · 靛蓝 + 金 + 宝石青 · 圆体 Rubik
@@ -16,7 +26,7 @@
          「设计令牌层」——vault 调色板 + 把 shadcn 的 --ui-* 在 .vault-scope
          内覆盖成 vault 配色（utility/组件自动 vault 化）+ 基础元素样式。
          旧的语义类(.btn/.pcard/.pill/.v-nav…)已删除。
-         字体已改为本地自托管（@fontsource），引入位置见 VaultLayout.vue，
+         字体已改为本地自托管（@fontsource），由店面或导航栏按需引入，
          不再依赖任何在线 CDN。
    ========================================================================= */
 
@@ -24,7 +34,6 @@
 .vault-scope,
 body.vault-tokens {
   --font-head: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --bg: #f6f6fb;
   --bg-warm: #edecf6;
@@ -116,14 +125,20 @@ body.vault-tokens {
 .vault-scope {
   background: var(--bg);
   color: var(--ink);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶栏保留圆体排版，颜色继承当前店面。 */
+.vault-scope,
+.vault-navbar {
+  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
 }
 
 /* ---------- Tokens: 暗色（跟随全局 .dark） ---------- */
@@ -183,7 +198,8 @@ body.vault-tokens {
   .vault-scope svg { display: block; max-width: 100%; }
   .vault-scope button { font-family: inherit; cursor: pointer; }
   .vault-scope ul { margin: 0; }
-  .vault-scope :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .vault-scope :focus-visible,
+  .vault-navbar :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
   .vault-scope ::selection { background: var(--gold-soft); color: var(--ink); }
 }
 
@@ -192,7 +208,7 @@ body.vault-tokens {
   .vault-scope { --gap-block: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vault-scope *,
-  .vault-scope *::before,
-  .vault-scope *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  :is(.vault-scope, .vault-navbar) *,
+  :is(.vault-scope, .vault-navbar) *::before,
+  :is(.vault-scope, .vault-navbar) *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }

@@ -211,6 +211,41 @@ func TestResellerSiteConfigServiceApplyPublicConfigOverlay(t *testing.T) {
 	}
 }
 
+func TestResellerProductsNavigationOverlay(t *testing.T) {
+	db := openResellerManagementServiceTestDB(t)
+	user := seedResellerManagementUser(t, db, "site-nav@example.test")
+	profile := resellerdomain.Profile{UserID: user.ID, Status: resellerdomain.ProfileStatusActive, SettlementStatus: resellerdomain.SettlementStatusNormal}
+	if err := db.Create(&profile).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := NewResellerSiteConfigService(resellergormstore.New(db))
+	tenant := ResellerTenantContext("shop.example.test", profile.ID, user.ID, "shop.example.test")
+	for _, tc := range []struct {
+		builtin map[string]bool
+		want    bool
+	}{
+		{nil, true},
+		{map[string]bool{"products": false}, false},
+		{map[string]bool{"products": true}, true},
+	} {
+		if _, err := svc.UpdateUserSiteConfig(t.Context(), user.ID, ResellerSiteConfigInput{
+			NavConfig: resellermodule.ResellerNavConfigInput{Builtin: tc.builtin},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		out, err := svc.ApplyPublicConfigOverlay(t.Context(), tenant, map[string]interface{}{
+			"nav_config": map[string]interface{}{"builtin": map[string]interface{}{"products": !tc.want}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nav := resellerSiteConfigTestMap(out["nav_config"])
+		if got := resellerSiteConfigTestMap(nav["builtin"])["products"]; got != tc.want {
+			t.Fatalf("public products = %v for reseller input %v, want %v", got, tc.builtin, tc.want)
+		}
+	}
+}
+
 func TestResellerSiteConfigServiceOverlayEmitsActiveAnnouncement(t *testing.T) {
 	db := openResellerManagementServiceTestDB(t)
 	repo := resellergormstore.New(db)

@@ -306,7 +306,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, LayoutGrid, List, Search, X } from 'lucide-vue-next'
@@ -346,7 +346,6 @@ const router = useRouter()
 const { t } = useI18n()
 const { brandSiteName, brandDescription } = useFooterConfig()
 const shelfRef = ref<HTMLElement | null>(null)
-const searchInputRef = ref<HTMLInputElement | null>(null)
 const { getLocalizedText } = useLocalized()
 
 const {
@@ -416,25 +415,8 @@ const goToProduct = (slug: string) => {
   router.push(`/products/${slug}`)
 }
 
-const focusSearchInput = () => {
-  searchInputRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  searchInputRef.value?.focus()
-}
-
-onMounted(() => {
-  initialize()
-  window.addEventListener('atelier:focus-search', focusSearchInput)
-  if (history.state?.focusSearch) {
-    // 消费一次性聚焦意图，防止刷新或后退时重复触发
-    history.replaceState({ ...history.state, focusSearch: false }, '')
-    void nextTick(() => focusSearchInput())
-  }
-})
-
-onUnmounted(() => {
-  cleanup()
-  window.removeEventListener('atelier:focus-search', focusSearchInput)
-})
+onMounted(initialize)
+onUnmounted(cleanup)
 </script>
 
 <style scoped>

@@ -56,6 +56,8 @@ const loaded = ref(false)
 
 const form = reactive({
   builtin: {
+    products: true,
+    quick_search: true,
     blog: true,
     notice: true,
     about: true,
@@ -91,6 +93,8 @@ const fetchNavConfig = async () => {
       const d = data as Record<string, unknown>
       if (d.builtin && typeof d.builtin === 'object') {
         const b = d.builtin as Record<string, boolean>
+        form.builtin.products = b.products !== false
+        form.builtin.quick_search = b.quick_search !== false
         form.builtin.blog = b.blog !== false
         form.builtin.notice = b.notice !== false
         form.builtin.about = b.about !== false
@@ -164,6 +168,19 @@ defineExpose({ save, submitting })
         <p class="mt-1 text-xs text-muted-foreground">{{ t('admin.settings.navigation.builtin.subtitle') }}</p>
       </div>
       <div class="divide-y divide-border px-6">
+        <div class="flex items-center justify-between py-4">
+          <Label for="nav-products" class="text-sm font-medium">{{ t('admin.settings.navigation.builtin.products') }}</Label>
+          <Switch id="nav-products" v-model="form.builtin.products" />
+        </div>
+        <div class="flex items-center justify-between gap-4 py-4">
+          <div>
+            <Label for="nav-quick-search" class="text-sm font-medium">{{ t('admin.settings.navigation.builtin.quickSearch') }}</Label>
+            <p id="nav-quick-search-hint" class="mt-1 text-xs text-muted-foreground">
+              {{ t('admin.settings.navigation.builtin.quickSearchHint') }}
+            </p>
+          </div>
+          <Switch id="nav-quick-search" v-model="form.builtin.quick_search" aria-describedby="nav-quick-search-hint" />
+        </div>
         <div class="flex items-center justify-between py-4">
           <Label class="text-sm font-medium">{{ t('admin.settings.navigation.builtin.blog') }}</Label>
           <Switch v-model="form.builtin.blog" />
