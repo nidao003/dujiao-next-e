@@ -27,6 +27,13 @@
         </label>
       </div>
 
+      <PostCategoryFilter
+        class="mb-6"
+        :categories="categories"
+        :selected-category-id="selectedCategoryId"
+        @select="selectCategory"
+      />
+
       <div v-if="loading" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
         <div v-for="i in 6" :key="i" class="theme-skeleton h-[280px] rounded-[16px]"></div>
       </div>
@@ -108,11 +115,12 @@ import { getImageUrl, placeholderHue } from '../../utils/image'
 import EmptyState from '../../components/EmptyState.vue'
 import PaginationNav from '../../components/PaginationNav.vue'
 import { usePostList } from '../../composables/usePostList'
+import PostCategoryFilter from '../../components/PostCategoryFilter.vue'
 
 const { t } = useI18n()
 
 const {
-  loading, posts, currentPage, totalPages, searchKeyword,
+  loading, posts, currentPage, totalPages, searchKeyword, categories, selectedCategoryId, selectCategory,
   getLocalizedText, formatDate, goToPost, changePage,
 } = usePostList('blog', { title: () => t('nav.blog'), canonicalPath: '/blog' })
 </script>
