@@ -1,0 +1,58 @@
+name: Cloudflare Tunnel Route
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Route action'
+        type: choice
+        options:
+          - list
+          - add
+          - remove
+        default: list
+      hostname:
+        description: 'Subdomain under tyforge.com (e.g. blog.tyforge.com)'
+        required: false
+        type: string
+      service:
+        description: 'Origin service URL on the VPS (e.g. http://127.0.0.1:8081)'
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Apply Cloudflare Tunnel route
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: c6b0c13d521efda8c2bf102dbcfcbafa
+          CF_TUNNEL_ID: ae469214-dd66-496e-9d50-4bf0491f0546
+          CF_ROOT_DOMAIN: tyforge.com
+          ACTION: ${{ inputs.action }}
+          ROUTE_HOSTNAME: ${{ inputs.hostname }}
+          ROUTE_SERVICE: ${{ inputs.service }}
+        run: |
+          set -euo pipefail
+          if [[ "$ACTION" != "list" && -z "$ROUTE_HOSTNAME" ]]; then
+            echo "::error::hostname is required for $ACTION"
+            exit 1
+          fi
+          if [[ "$ACTION" == "add" && -z "$ROUTE_SERVICE" ]]; then
+            echo "::error::service is required for add"
+            exit 1
+          fi
+          chmod +x scripts/cf-tunnel-route.sh
+          if [[ "$ACTION" == "add" ]]; then
+            ./scripts/cf-tunnel-route.sh add "$ROUTE_HOSTNAME" "$ROUTE_SERVICE"
+          elif [[ "$ACTION" == "remove" ]]; then
+            ./scripts/cf-tunnel-route.sh remove "$ROUTE_HOSTNAME"
+          else
+            ./scripts/cf-tunnel-route.sh list
+          fi
