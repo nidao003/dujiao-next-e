@@ -24,10 +24,11 @@ type CreatePostInput struct {
 
 // PublicPostQuery 描述公开文章列表查询。
 type PublicPostQuery struct {
-	Type     string
-	Search   string
-	Page     int
-	PageSize int
+	Type       string
+	Search     string
+	CategoryID *uint
+	Page       int
+	PageSize   int
 }
 
 // AdminPostQuery 描述后台文章列表查询。
@@ -66,6 +67,7 @@ func (s *PostService) ListPublic(ctx context.Context, query PublicPostQuery) ([]
 		PageSize:      query.PageSize,
 		Type:          query.Type,
 		Search:        query.Search,
+		CategoryID:    query.CategoryID,
 		OnlyPublished: true,
 		Order:         contract.PostOrderPublishedDesc,
 	})

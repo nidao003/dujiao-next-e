@@ -13,21 +13,9 @@ const localeLoaders: Record<string, () => Promise<{ default: Record<string, unkn
 const loadedLocales = new Set(['zh-CN'])
 
 export function detectLocale(): string {
+    // 默认简体中文，不跟随浏览器语言；仅用户手动切换（localStorage）可覆盖
     const saved = localStorage.getItem('locale')
     if (saved && supportedLocales.includes(saved)) return saved
-
-    const browserLang = navigator.language || ''
-    if (supportedLocales.includes(browserLang)) return browserLang
-
-    const langPrefix = browserLang.split('-')[0]
-    if (langPrefix === 'zh') {
-        if (browserLang.includes('TW') || browserLang.includes('HK') || browserLang.includes('Hant')) {
-            return 'zh-TW'
-        }
-        return 'zh-CN'
-    }
-    if (langPrefix === 'en') return 'en-US'
-
     return 'zh-CN'
 }
 

@@ -47,12 +47,19 @@ func NewPublicHandler(posts PublicPostQueries, categories PublicPostCategoryQuer
 // GetPosts 获取公开文章或公告列表。
 func (h *PublicHandler) GetPosts(c *gin.Context) {
 	page, pageSize := ginutil.ParsePagination(c)
-	posts, total, err := h.posts.ListPublic(c.Request.Context(), contentapp.PublicPostQuery{
+	query := contentapp.PublicPostQuery{
 		Type:     c.Query("type"),
 		Search:   c.Query("search"),
 		Page:     page,
 		PageSize: pageSize,
-	})
+	}
+	if raw := c.Query("category_id"); raw != "" {
+		if id, parseErr := strconv.ParseUint(raw, 10, 64); parseErr == nil && id > 0 {
+			categoryID := uint(id)
+			query.CategoryID = &categoryID
+		}
+	}
+	posts, total, err := h.posts.ListPublic(c.Request.Context(), query)
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.post_fetch_failed", err)
 		return
