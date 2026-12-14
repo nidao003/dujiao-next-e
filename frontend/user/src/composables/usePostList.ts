@@ -1,7 +1,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '../stores/app'
-import { postAPI } from '../api'
+import { postAPI, postCategoryAPI } from '../api'
 import { debounceAsync } from '../utils/debounce'
 import { usePageSeo } from './usePageSeo'
 
@@ -29,6 +29,8 @@ export function usePostList(
   const total = ref(0)
   const totalPages = ref(0)
   const searchKeyword = ref('')
+  const categories = ref<any[]>([])
+  const selectedCategoryId = ref<number | null>(null)
 
   const getLocalizedText = (jsonData: any) => {
     if (!jsonData) return ''
@@ -57,6 +59,9 @@ export function usePostList(
       const keyword = searchKeyword.value.trim()
       if (keyword) {
         params.search = keyword
+      }
+      if (selectedCategoryId.value) {
+        params.category_id = selectedCategoryId.value
       }
       const response = await postAPI.list(params)
       posts.value = response.data.data || []
@@ -89,8 +94,26 @@ export function usePostList(
     debouncedLoadPosts()
   })
 
+  const selectCategory = (categoryId: number | null) => {
+    if (selectedCategoryId.value === categoryId) return
+    selectedCategoryId.value = categoryId
+    currentPage.value = 1
+    debouncedLoadPosts()
+  }
+
+  const loadCategories = async () => {
+    if (type !== 'blog') return
+    try {
+      const response = await postCategoryAPI.list()
+      categories.value = response.data.data || []
+    } catch (error) {
+      console.error('Failed to load post categories:', error)
+    }
+  }
+
   onMounted(() => {
     loadPosts()
+    loadCategories()
   })
 
   onUnmounted(() => {
@@ -104,6 +127,9 @@ export function usePostList(
     totalPages,
     total,
     searchKeyword,
+    categories,
+    selectedCategoryId,
+    selectCategory,
     getLocalizedText,
     formatDate,
     goToPost,
