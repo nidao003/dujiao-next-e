@@ -12,7 +12,7 @@ on:
           - remove
         default: list
       hostname:
-        description: 'Subdomain under tyforge.com (e.g. blog.tyforge.com)'
+        description: 'Subdomain under your root domain (e.g. blog.example.com)'
         required: false
         type: string
       service:
@@ -20,10 +20,9 @@ on:
         required: false
         type: string
       tunnel_id:
-        description: 'Target Cloudflare Tunnel ID (defaults to dujiao-prod tunnel)'
+        description: 'Target Cloudflare Tunnel ID (defaults to CF_TUNNEL_ID secret)'
         required: false
         type: string
-        default: ae469214-dd66-496e-9d50-4bf0491f0546
 
 permissions: {}
 
@@ -37,9 +36,9 @@ jobs:
       - name: Apply Cloudflare Tunnel route
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ACCOUNT_ID: c6b0c13d521efda8c2bf102dbcfcbafa
-          CF_TUNNEL_ID: ${{ inputs.tunnel_id || 'ae469214-dd66-496e-9d50-4bf0491f0546' }}
-          CF_ROOT_DOMAIN: tyforge.com
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_TUNNEL_ID: ${{ inputs.tunnel_id || secrets.CF_TUNNEL_ID }}
+          CF_ROOT_DOMAIN: ${{ secrets.CF_ROOT_DOMAIN }}
           ACTION: ${{ inputs.action }}
           ROUTE_HOSTNAME: ${{ inputs.hostname }}
           ROUTE_SERVICE: ${{ inputs.service }}

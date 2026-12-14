@@ -4,9 +4,9 @@
 # publish subdomain route + DNS -> enforce HTTPS -> verify public endpoint.
 #
 # Usage:
-#   CF_API_TOKEN=... ./scripts/cf-tunnel-bootstrap.sh \
+#   ./scripts/cf-tunnel-bootstrap.sh \
 #     --name blog-prod \
-#     --hostname blog.tyforge.com \
+#     --hostname blog.example.com \
 #     --service http://127.0.0.1:8081 \
 #     --ssh root@203.0.113.10 --ssh-port 22 --ssh-key ~/.ssh/id_ed25519
 #
@@ -23,9 +23,18 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CF_ACCOUNT_ID="${CF_ACCOUNT_ID:-c6b0c13d521efda8c2bf102dbcfcbafa}"
-ROOT_DOMAIN="${CF_ROOT_DOMAIN:-tyforge.com}"
 API_BASE="https://api.cloudflare.com/client/v4"
+
+ov_field() {
+  command -v ov >/dev/null 2>&1 || return 0
+  ov privacy resolve credential cloudflare "$1" -o json 2>/dev/null \
+    | python3 -c 'import sys,json
+try:
+    d = json.load(sys.stdin).get("result")
+    print((d.get("value", "") if isinstance(d, dict) else str(d or "")).strip())
+except Exception:
+    pass' 2>/dev/null || true
+}
 
 TUNNEL_NAME=""
 HOSTNAME=""
@@ -53,8 +62,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "${CF_API_TOKEN:-}" || -z "$TUNNEL_NAME" || -z "$HOSTNAME" || -z "$SERVICE" ]]; then
-  echo "Error: CF_API_TOKEN, --name, --hostname and --service are required." >&2
+CF_API_TOKEN="${CF_API_TOKEN:-$(ov_field api_token)}"
+CF_ACCOUNT_ID="${CF_ACCOUNT_ID:-$(ov_field account_id)}"
+ROOT_DOMAIN="${CF_ROOT_DOMAIN:-$(ov_field root_domain)}"
+export CF_API_TOKEN CF_ACCOUNT_ID CF_ROOT_DOMAIN
+
+if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ACCOUNT_ID:-}" || -z "${ROOT_DOMAIN:-}" || -z "$TUNNEL_NAME" || -z "$HOSTNAME" || -z "$SERVICE" ]]; then
+  echo "Error: CF_API_TOKEN, CF_ACCOUNT_ID, CF_ROOT_DOMAIN (env or OV) and --name, --hostname, --service are required." >&2
   exit 1
 fi
 if [[ "$SKIP_VPS" -eq 0 && -z "$SSH_TARGET" ]]; then
