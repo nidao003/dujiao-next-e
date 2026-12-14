@@ -15,6 +15,7 @@ type PostQuery struct {
 	Type          string
 	Search        string
 	OnlyPublished bool
+	CategoryID    *uint
 	Order         PostOrder
 }
 
