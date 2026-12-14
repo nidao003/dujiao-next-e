@@ -24,7 +24,7 @@
           class="mb-5"
           :items="[
             { label: t('nav.home'), to: '/' },
-            { label: t('nav.products'), to: '/products' },
+            ...(productsEnabled ? [{ label: t('nav.products'), to: '/products' }] : []),
             { label: getLocalizedText(product.title) },
           ]"
         />
@@ -518,7 +518,7 @@ const {
   quantityEffectiveLimit, quantityEffectiveMin, handleQuantityInput,
   requiresLogin, requiresSKUSelection, canPurchase, cannotPurchaseReason,
   categoryName, images,
-  backToListTo,
+  productsEnabled, backToListTo,
   addToCart, buyNow, goLogin, loadProduct,
   canShareAffiliateLink, copyAffiliateLink, affiliateRateHint,
   mobileBarShowMemberPrice, mobileBarMemberPriceDisplay,

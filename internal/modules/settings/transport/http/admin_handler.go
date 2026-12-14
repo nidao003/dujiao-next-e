@@ -47,6 +47,14 @@ func (h *AdminHandler) Get(c *gin.Context) {
 		ginutil.RespondError(c, response.CodeInternal, "error.settings_fetch_failed", err)
 		return
 	}
+	if key == constants.SettingKeyNavConfig {
+		site, err := h.settings.GetByKey(constants.SettingKeySiteConfig)
+		if err != nil {
+			ginutil.RespondError(c, response.CodeInternal, "error.settings_fetch_failed", err)
+			return
+		}
+		value = settingsapp.PublicNavConfig(value, settingsapp.NavbarQuickSearchEnabled(site))
+	}
 	if value == nil {
 		response.Success(c, gin.H{})
 		return

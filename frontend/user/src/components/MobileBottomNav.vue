@@ -16,7 +16,7 @@
         <div v-else-if="item.icon === 'cart'" class="relative">
           <ShoppingCart class="w-5 h-5" />
           <span v-if="cartCount > 0"
-            class="absolute -top-1.5 -right-2.5 bg-foreground text-background font-bold text-[10px] min-w-[16px] h-4 flex items-center justify-center rounded-full px-1">
+            class="absolute -top-1.5 -right-2.5 bg-nav-primary text-nav-primary-foreground font-bold text-[10px] min-w-[16px] h-4 flex items-center justify-center rounded-full px-1">
             {{ cartCount > 99 ? '99+' : cartCount }}
           </span>
         </div>
@@ -35,21 +35,20 @@ import { useI18n } from 'vue-i18n'
 import { Home, LayoutGrid, ShoppingCart, User } from 'lucide-vue-next'
 import { useCartStore } from '../stores/cart'
 import { useUserAuthStore } from '../stores/userAuth'
-import { useAppStore } from '../stores/app'
+import { useNavConfig } from '../composables/useNavConfig'
 
 const route = useRoute()
 const { t } = useI18n()
 const cartStore = useCartStore()
 const userAuthStore = useUserAuthStore()
-const appStore = useAppStore()
+const { showProductsNav } = useNavConfig()
 
 const cartCount = computed(() => cartStore.totalItems)
-const isListMode = computed(() => appStore.config?.template_mode === 'list')
 
 const navItems = computed(() => {
   const items = [
     { path: '/', icon: 'home', label: 'bottomNav.home' },
-    ...(!isListMode.value ? [{ path: '/products', icon: 'products', label: 'bottomNav.products' }] : []),
+    ...(showProductsNav.value ? [{ path: '/products', icon: 'products', label: 'bottomNav.products' }] : []),
     { path: '/cart', icon: 'cart', label: 'bottomNav.cart' },
     { path: userAuthStore.isAuthenticated ? '/me' : '/auth/login', icon: 'me', label: 'bottomNav.me' },
   ]

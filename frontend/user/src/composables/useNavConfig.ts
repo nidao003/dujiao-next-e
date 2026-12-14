@@ -80,9 +80,14 @@ export const useNavConfig = () => {
 
     const navConfig = computed(() => appStore.config?.nav_config as NavConfigRaw | undefined)
 
-    /** 列表模式下首页即商品列表，/products 与首页同页，导航里不再单独列一项 */
     const isListMode = computed(() => appStore.config?.template_mode === 'list')
-
+    const productsEnabled = computed(() => navConfig.value?.builtin?.products !== false)
+    // 升级时兼容仍返回旧站点字段的后端和缓存，显式的导航开关优先。
+    const quickSearchEnabled = computed(() =>
+        (navConfig.value?.builtin?.quick_search ?? appStore.config?.navbar_quick_search_enabled) !== false,
+    )
+    /** 列表模式下首页已是商品列表，主导航和页脚不再重复显示商品中心。 */
+    const showProductsNav = computed(() => productsEnabled.value && !isListMode.value)
     const blogEnabled = computed(() => navConfig.value?.builtin?.blog !== false)
     const noticeEnabled = computed(() => navConfig.value?.builtin?.notice !== false)
     const aboutEnabled = computed(() => navConfig.value?.builtin?.about !== false)
@@ -128,7 +133,7 @@ export const useNavConfig = () => {
         const items: NavItem[] = [
             { key: 'home', path: '/', label: t('nav.home'), icon: Home, type: 'route', target: '_self' },
         ]
-        if (!isListMode.value) {
+        if (showProductsNav.value) {
             items.push({ key: 'products', path: '/products', label: t('nav.products'), icon: LayoutGrid, type: 'route', target: '_self' })
         }
         items.push(...builtinNavItems.value, ...customNavItems.value)
@@ -141,6 +146,9 @@ export const useNavConfig = () => {
     return {
         navConfig,
         isListMode,
+        productsEnabled,
+        quickSearchEnabled,
+        showProductsNav,
         blogEnabled,
         noticeEnabled,
         aboutEnabled,

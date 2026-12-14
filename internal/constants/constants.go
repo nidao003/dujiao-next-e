@@ -481,10 +481,14 @@ const (
 	SettingKeyTelegramBotConfig        = "telegram_bot_config"
 	SettingKeyTelegramBotRuntimeStatus = "telegram_bot_runtime_status"
 	SettingKeyOrderEmailTemplateConfig = "order_email_template_config"
-	SettingFieldSiteCurrency           = "currency"
-	SettingFieldStorefrontTemplate     = "storefront_template"
-	SettingFieldPaymentExpireMinutes   = "payment_expire_minutes"
-	SettingFieldSiteDefaultTheme       = "default_theme"
+
+	SettingFieldSiteCurrency             = "currency"
+	SettingFieldStorefrontTemplate       = "storefront_template"
+	SettingFieldNavbarTemplate           = "navbar_template"
+	SettingFieldNavbarAlignment          = "navbar_alignment"
+	SettingFieldNavbarQuickSearchEnabled = "navbar_quick_search_enabled"
+	SettingFieldPaymentExpireMinutes     = "payment_expire_minutes"
+	SettingFieldSiteDefaultTheme         = "default_theme"
 
 	SettingKeyNavConfig = "nav_config"
 
@@ -539,6 +543,14 @@ const (
 	StorefrontTemplateVault   = "vault"
 	StorefrontTemplateAtelier = "atelier"
 	StorefrontTemplateDefault = StorefrontTemplateClassic
+	NavbarTemplateFollow      = "" // 导航跟随前台实际激活的店面模板，含本地预览
+)
+
+// 桌面导航栏菜单项对齐方式
+const (
+	NavbarAlignmentLeft   = "left"
+	NavbarAlignmentCenter = "center"
+	NavbarAlignmentRight  = "right"
 )
 
 // 站点默认主题常量（仅在用户未手动切换过主题时生效）

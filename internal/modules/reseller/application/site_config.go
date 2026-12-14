@@ -224,8 +224,8 @@ func normalizeResellerFooterLinks(input []ResellerFooterLinkInput) (jsonmap.JSON
 }
 
 func normalizeResellerNavConfig(input ResellerNavConfigInput) (jsonmap.JSON, error) {
-	builtin := jsonmap.JSON{"blog": true, "notice": true, "about": true}
-	for _, key := range []string{"blog", "notice", "about"} {
+	builtin := jsonmap.JSON{"products": true, "blog": true, "notice": true, "about": true}
+	for key := range builtin {
 		if value, ok := input.Builtin[key]; ok {
 			builtin[key] = value
 		}

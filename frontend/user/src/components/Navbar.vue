@@ -1,11 +1,11 @@
 <template>
   <nav
-    class="fixed top-0 left-0 right-0 z-50 bg-card/80 border-b backdrop-blur-md transition-all"
-    :class="scrolled ? 'py-2 shadow-lg' : 'py-4'"
+    class="theme-navbar fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-md transition-[padding,background-color]"
+    :class="scrolled ? 'py-2' : 'py-4'"
     :style="{ transitionDuration: 'var(--ui-duration-normal)' }">
-    <div class="container mx-auto px-4 flex items-center justify-between gap-4">
+    <NavbarContainer class="flex items-center justify-between gap-4 lg:grid lg:grid-cols-[var(--navbar-columns)]">
       <!-- Logo -->
-      <router-link to="/" class="theme-wordmark group relative gap-3" :title="brandSiteName">
+      <router-link to="/" class="theme-wordmark group relative gap-3 justify-self-start" :title="brandSiteName">
         <img
           v-if="brandLogo"
           :src="brandLogo"
@@ -36,27 +36,27 @@
       </div>
 
       <!-- Right Side Actions -->
-      <div class="flex items-center shrink-0 space-x-2 lg:space-x-4">
+      <div class="flex items-center shrink-0 justify-self-end space-x-2 lg:space-x-4">
         <!-- Cart (desktop only, mobile has bottom nav) -->
         <Button as-child variant="ghost" size="sm" class="hidden lg:flex relative gap-2 text-muted-foreground">
           <router-link to="/cart">
             <ShoppingCart class="w-4 h-4 shrink-0" />
             <span class="text-xs font-medium">{{ t('navbar.cart') }}</span>
             <span v-if="cartCount > 0"
-              class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-w-[1.1rem] bg-foreground text-background"
+              class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-w-[1.1rem] bg-nav-primary text-nav-primary-foreground"
               :class="{ 'theme-bounce-in': cartBounce }">
               {{ cartCount }}
             </span>
           </router-link>
         </Button>
 
-        <Button v-if="!userAuthStore.isAuthenticated" as-child variant="ghost" size="sm"
-          class="hidden lg:inline-flex gap-1.5 text-muted-foreground whitespace-nowrap">
-          <router-link to="/guest/orders">
-            <ClipboardList class="w-4 h-4 shrink-0 opacity-70" />
-            {{ t('navbar.guestOrders') }}
-          </router-link>
-        </Button>
+        <NavbarTooltip v-if="!userAuthStore.isAuthenticated" :label="t('navbar.guestOrders')">
+          <Button as-child variant="ghost" size="icon" class="hidden lg:inline-flex text-muted-foreground">
+            <router-link to="/guest/orders">
+              <ClipboardList class="w-4 h-4" aria-hidden="true" />
+            </router-link>
+          </Button>
+        </NavbarTooltip>
         <Button v-if="!userAuthStore.isAuthenticated" as-child variant="ghost" size="sm"
           class="hidden lg:inline-flex gap-1.5 text-muted-foreground whitespace-nowrap">
           <router-link to="/auth/login">
@@ -78,28 +78,33 @@
           {{ t('navbar.logout') }}
         </Button>
         <!-- Theme Switcher -->
-        <Button variant="ghost" size="icon" class="text-muted-foreground" @click="toggleTheme">
-          <Sun v-if="theme === 'dark'" class="w-4 h-4" />
-          <Moon v-else class="w-4 h-4" />
-        </Button>
+        <NavbarTooltip :label="t('resellerConsole.common.toggleTheme')">
+          <Button variant="ghost" size="icon" class="text-muted-foreground" @click="toggleTheme">
+            <Sun v-if="theme === 'dark'" class="w-4 h-4" />
+            <Moon v-else class="w-4 h-4" />
+          </Button>
+        </NavbarTooltip>
 
         <!-- Language Switcher (Desktop) -->
         <Popover v-model:open="langOpen">
-          <PopoverTrigger as-child>
-            <Button variant="ghost" size="sm" class="hidden lg:inline-flex gap-2 text-muted-foreground">
-              <Languages class="w-4 h-4" />
-              <span class="text-xs font-medium uppercase">{{ currentLocale }}</span>
-            </Button>
-          </PopoverTrigger>
+          <PopoverAnchor class="hidden lg:flex">
+            <NavbarTooltip :label="t('navbar.switchLanguage')" :hide="langOpen">
+              <PopoverTrigger as-child>
+                <Button variant="ghost" size="icon" class="text-muted-foreground">
+                  <Globe class="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+            </NavbarTooltip>
+          </PopoverAnchor>
           <PopoverContent align="end" class="w-40 p-2">
             <div class="px-2 pb-2 mb-2 border-b">
               <span class="text-xs text-muted-foreground px-2">{{ t('navbar.selectLanguage') }}</span>
             </div>
             <button v-for="lang in languages" :key="lang.code" @click="changeLanguage(lang.code)"
               class="w-full text-left px-3 py-2.5 text-sm rounded-md transition-colors flex items-center justify-between hover:bg-accent hover:text-accent-foreground"
-              :class="{ 'font-semibold text-foreground': appStore.locale === lang.code }">
+              :class="{ 'font-semibold text-nav-primary': appStore.locale === lang.code }">
               {{ lang.name }}
-              <span v-if="appStore.locale === lang.code" class="w-1.5 h-1.5 rounded-full bg-foreground"></span>
+              <span v-if="appStore.locale === lang.code" class="w-1.5 h-1.5 rounded-full bg-current"></span>
             </button>
           </PopoverContent>
         </Popover>
@@ -110,8 +115,7 @@
           <EllipsisVertical />
         </Button>
       </div>
-    </div>
-
+    </NavbarContainer>
   </nav>
 
   <!-- Teleport drawer outside nav to avoid backdrop-filter containing block bug -->
@@ -189,11 +193,11 @@
               <button v-for="lang in languages" :key="lang.code" @click="changeLanguage(lang.code)"
                 class="w-full text-left px-4 py-2.5 rounded-xl text-sm transition-colors min-h-[44px] flex items-center justify-between"
                 :class="appStore.locale === lang.code
-                  ? 'text-foreground font-semibold'
+                  ? 'text-nav-primary font-semibold'
                   : 'text-muted-foreground hover:text-foreground'">
                 {{ lang.name }}
                 <span v-if="appStore.locale === lang.code"
-                  class="w-1.5 h-1.5 rounded-full bg-foreground"></span>
+                  class="w-1.5 h-1.5 rounded-full bg-current"></span>
               </button>
             </div>
           </div>
@@ -213,11 +217,13 @@ import { useTheme } from '../utils/theme'
 import { getImageUrl } from '../utils/image'
 import { useNavConfig } from '../composables/useNavConfig'
 import {
-  Sun, Moon, ShoppingCart, ClipboardList, LogIn, User, LogOut, Languages,
+  Sun, Moon, ShoppingCart, ClipboardList, LogIn, User, LogOut, Globe,
   EllipsisVertical, X,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import NavbarContainer from './NavbarContainer.vue'
+import NavbarTooltip from './NavbarTooltip.vue'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -241,12 +247,6 @@ const languages = [
   { code: 'zh-TW', name: '繁體中文' },
   { code: 'en-US', name: 'English' },
 ]
-
-const currentLocale = computed(() => {
-  const lang = languages.find(l => l.code === appStore.locale)
-  if (!lang) return 'CN'
-  return lang.code === 'en-US' ? 'EN' : (lang.code === 'zh-CN' ? '简' : '繁')
-})
 
 const cartCount = computed(() => cartStore.totalItems)
 

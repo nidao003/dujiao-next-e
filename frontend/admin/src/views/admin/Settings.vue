@@ -16,11 +16,13 @@ import { notifyError, notifySuccess } from '@/utils/notify'
 import { applySiteIcon } from '@/utils/favicon'
 import { getImageUrl } from '@/utils/image'
 import { orderEmailSceneKeys } from '@/utils/orderEmailTemplates'
+import { parseNavbarAlignment, parseStorefrontTemplate, type NavbarAlignment, type StorefrontTemplate } from '@/utils/storefrontTemplates'
 import MediaPicker from '@/components/admin/MediaPicker.vue'
 import SettingsSMTPTab from './components/SettingsSMTPTab.vue'
 import SettingsCaptchaTab from './components/SettingsCaptchaTab.vue'
 import SettingsOrderEmailTemplateTab from './components/SettingsOrderEmailTemplateTab.vue'
 import SettingsNavigationTab from './components/SettingsNavigationTab.vue'
+import SettingsNavbarStyle from './components/SettingsNavbarStyle.vue'
 import SettingsHomeAnnouncementTab from './components/SettingsHomeAnnouncementTab.vue'
 import SettingsUpstreamSyncTab from './components/SettingsUpstreamSyncTab.vue'
 
@@ -220,7 +222,9 @@ const form = reactive({
   },
   scripts: [] as SiteScriptItem[],
   footer_links: [] as FooterLinkItem[],
-  storefront_template: 'classic' as 'classic' | 'vault' | 'atelier',
+  storefront_template: 'classic' as StorefrontTemplate,
+  navbar_template: '' as StorefrontTemplate | '',
+  navbar_alignment: 'center' as NavbarAlignment,
   template_mode: 'card' as 'card' | 'list',
   default_theme: 'light' as 'light' | 'dark' | 'system',
 })
@@ -459,10 +463,9 @@ const fetchSettings = async () => {
       const rawTemplateMode = String(data.template_mode || 'card').trim()
       form.template_mode = rawTemplateMode === 'list' ? 'list' : 'card'
 
-      const rawStorefrontTemplate = String(data.storefront_template || 'classic').trim()
-      form.storefront_template = rawStorefrontTemplate === 'vault' || rawStorefrontTemplate === 'atelier'
-        ? rawStorefrontTemplate
-        : 'classic'
+      form.storefront_template = parseStorefrontTemplate(data.storefront_template) || 'classic'
+      form.navbar_template = parseStorefrontTemplate(data.navbar_template)
+      form.navbar_alignment = parseNavbarAlignment(data.navbar_alignment)
 
       const rawDefaultTheme = String(data.default_theme || 'light').trim()
       form.default_theme = rawDefaultTheme === 'dark' || rawDefaultTheme === 'system'
@@ -629,6 +632,8 @@ const saveSiteSettings = async () => {
       scripts: form.scripts,
       footer_links: form.footer_links,
       storefront_template: form.storefront_template,
+      navbar_template: form.navbar_template,
+      navbar_alignment: form.navbar_alignment,
       template_mode: form.template_mode,
       default_theme: form.default_theme,
     },
@@ -1240,6 +1245,12 @@ onMounted(() => {
           </RadioGroup>
         </div>
       </div>
+
+      <SettingsNavbarStyle
+        v-model="form.navbar_template"
+        v-model:alignment="form.navbar_alignment"
+        :storefront-template="form.storefront_template"
+      />
 
       <!-- Default theme: system / light / dark -->
       <div class="rounded-xl border border-border bg-card">
