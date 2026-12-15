@@ -67,6 +67,7 @@ export function usePayment() {
   const orderPaymentChannels = ref<any[]>([])
   const orderPaymentChannelsLoaded = ref(false)
   const orderPaymentChannelsRequestId = ref(0)
+  const autoInitiateAttempted = ref(false)
 
   const routeQueryValueToString = (value: unknown): string => {
     if (Array.isArray(value)) {
@@ -120,6 +121,11 @@ export function usePayment() {
     if (orderNo !== '') return orderNo
     return readRouteQueryValue('out_trade_no')
   })
+  const preselectedChannelId = computed(() => {
+    const id = Number(readRouteQueryValue('channel_id'))
+    return Number.isFinite(id) && id > 0 ? id : null
+  })
+  const checkoutPaymentFailed = computed(() => readRouteQueryFlag('payment_error'))
   const orderNoResolved = computed(() => {
     return order.value?.order_no || orderNoQuery.value || ''
   })
@@ -1218,18 +1224,48 @@ export function usePayment() {
     return '-'
   }
 
-  onMounted(() => {
+  // Arriving from checkout with a preselected channel: if no payment was
+  // created yet, start it right away so the user does not pick a channel
+  // (or tap confirm) a second time. When checkout already tried and failed
+  // (payment_error), do not retry the same channel in a loop; preselect it
+  // and surface the failure so the user can confirm or switch.
+  const maybeAutoInitiatePayment = async () => {
+    if (autoInitiateAttempted.value) return
+    if (!preselectedChannelId.value) return
+    if (!selectedChannelId.value) {
+      selectedChannelId.value = preselectedChannelId.value
+    }
+    if (checkoutPaymentFailed.value) {
+      if (!paymentResult.value && order.value?.status === 'pending_payment') {
+        error.value = t('payment.checkoutPaymentFailed')
+      }
+      return
+    }
+    if (paymentResult.value || cachedPayment.value) return
+    if (!order.value || order.value.status !== 'pending_payment') return
+    if (orderExpired.value || orderCanceled.value) return
+    if (isGuest.value && !hasGuestAuth.value) return
+    if (!canSubmitPayment.value) return
+    autoInitiateAttempted.value = true
+    await performPayment()
+  }
+
+  onMounted(async () => {
     if (isRechargeReturn.value && rechargeNoQuery.value) {
       void redirectToWalletRecharge()
       return
     }
     if (!orderNoQuery.value) return
     guestAuth.value = loadGuestOrderAuth()
-    loadOrder()
+    if (preselectedChannelId.value && !selectedChannelId.value) {
+      selectedChannelId.value = preselectedChannelId.value
+    }
     void loadWallet()
     if (!appStore.config || !Array.isArray(appStore.config?.payment_channels)) {
-      appStore.loadConfig(true)
+      void appStore.loadConfig(true)
     }
+    await loadOrder()
+    await maybeAutoInitiatePayment()
   })
 
   watch(
@@ -1288,6 +1324,7 @@ export function usePayment() {
     () => [channels.value, expectedOnlinePayCents.value, requiresOnlineChannel.value],
     () => {
       if (!selectedChannelId.value) return
+      if (channels.value.length === 0) return
       const selected = findChannelByID(selectedChannelId.value)
       if (!selected || isChannelDisabledForAmount(selected)) {
         selectedChannelId.value = null
@@ -1340,6 +1377,7 @@ export function usePayment() {
       order_password: guestAuth.value.order_password,
     })
     await debouncedLoadOrder()
+    await maybeAutoInitiatePayment()
   }
 
   const handleRefresh = async () => {

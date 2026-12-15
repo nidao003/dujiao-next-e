@@ -1310,6 +1310,8 @@
     "submitting": "处理中...",
     "orderNotFound": "订单不存在或无法加载",
     "createFailed": "支付创建失败",
+
+    "checkoutPaymentFailed": "所选支付方式发起失败，已为你保留该选择，可确认重试或更换支付方式",
     "captureFailed": "支付确认失败，请点击刷新后重试",
     "redirecting": "支付完成，正在跳转订单详情...",
     "orderExpired": "订单已过期，请重新下单后支付",

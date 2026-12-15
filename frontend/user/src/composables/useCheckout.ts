@@ -857,11 +857,21 @@ export function useCheckout() {
 
       clearSourceStore()
 
-      // Redirect to the existing Payment page which handles all payment display
-      const query = userAuthStore.isAuthenticated
-        ? `order_no=${encodeURIComponent(responseData.order_no)}`
-        : `guest=1&order_no=${encodeURIComponent(responseData.order_no)}`
-      router.push(`/pay?${query}`)
+      // Redirect to the existing Payment page which handles all payment display.
+      // Carry the channel chosen here so the payment page preselects it instead
+      // of asking the user to pick again. If creating the payment already
+      // failed (payment_error), flag it so the payment page surfaces the
+      // failure instead of silently re-asking; the order already exists, so
+      // staying on checkout would only invite a duplicate order.
+      const query = new URLSearchParams({ order_no: String(responseData.order_no) })
+      if (!userAuthStore.isAuthenticated) query.set('guest', '1')
+      if (requiresOnlineChannel.value && selectedChannelId.value) {
+        query.set('channel_id', String(selectedChannelId.value))
+      }
+      if (responseData.payment_error) {
+        query.set('payment_error', '1')
+      }
+      router.push(`/pay?${query.toString()}`)
     } catch (err: any) {
       error.value = err.message || t('checkout.errors.submitFailed')
       if (guestCaptchaEnabled.value && captchaProvider.value === 'image') {

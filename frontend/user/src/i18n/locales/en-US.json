@@ -1362,6 +1362,8 @@
     "submitting": "Processing...",
     "orderNotFound": "Order not found or failed to load",
     "createFailed": "Failed to create payment",
+
+    "checkoutPaymentFailed": "The selected payment method failed to start. It stays selected so you can retry or switch methods.",
     "captureFailed": "Failed to confirm payment, please refresh and retry",
     "redirecting": "Payment confirmed, redirecting to order detail...",
     "orderExpired": "Order expired, please place a new order",
