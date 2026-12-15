@@ -1362,6 +1362,8 @@
     "submitting": "處理中...",
     "orderNotFound": "訂單不存在或無法載入",
     "createFailed": "支付建立失敗",
+
+    "checkoutPaymentFailed": "所選支付方式發起失敗，已為你保留該選擇，可確認重試或更換支付方式",
     "captureFailed": "支付確認失敗，請點擊重新整理後再試",
     "redirecting": "支付完成，正在跳轉訂單詳情...",
     "orderExpired": "訂單已過期，請重新下單後支付",
