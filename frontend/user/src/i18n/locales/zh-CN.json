@@ -54,23 +54,23 @@
   },
   "vault": {
     "hero": {
-      "badge": "开发者与团队 · 自动交付",
+      "badge": "喵～下单后自动交付",
       "titleLead": "买卡密、充值、会员，",
       "titleHl": "秒到账。",
       "lede": "游戏点卡、流媒体会员、软件授权、礼品卡、AI 工具 —— 付款后自动发货，凭证立即送达。",
       "searchButton": "搜索",
       "hot": "热门：",
-      "trustFast": "付款后自动交付",
+      "trustFast": "付款后马上自动交付",
       "trustSecure": "支付宝 / USDT / PayPal",
       "trustRefund": "问题订单及时处理"
     },
-    "categoriesTitle": "按分类逛",
+    "categoriesTitle": "按分类慢慢逛",
     "allCategories": "全部分类",
     "footer": {
       "shop": "商城",
       "support": "支持",
       "legal": "条款",
-      "tagline": "数字商品自动发货平台。卡密、授权、充值，付款即交付。",
+      "tagline": "卡密、授权、充值，付款后自动交付到手，省心又省事。",
       "faq": "常见问题",
       "payAlipay": "支付宝",
       "payWechat": "微信"
@@ -84,9 +84,9 @@
       "gemini": "Pro · Ultra",
       "grok": "Plus · Premium · Super",
       "sms": "多国号码 · 即时收码",
-      "default": "查看全部商品"
+      "default": "点开看看都有啥"
     },
-    "featuredDesc": "价格、库存、交付方式都写在卡面上。点开先看规格和质保，再下单。",
+    "featuredDesc": "价格、库存、交付方式都写在卡面上啦。点开先看规格和质保，确认好再下单。",
     "detailCheckTitle": "下单前核对 30 秒",
     "detailCheckAccount": "① 账号状态符合商品页要求",
     "detailCheckCdk": "② CDK 交付后不能作废，未兑换不退款"

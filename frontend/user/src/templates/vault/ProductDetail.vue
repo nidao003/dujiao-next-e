@@ -2,7 +2,7 @@
   <div class="mx-auto w-full max-w-[1180px] px-6 pb-6">
     <!-- Loading -->
     <div v-if="loading" class="grid gap-11 py-2.5 lg:grid-cols-2">
-      <div class="h-[380px] rounded-xl bg-[linear-gradient(135deg,#3a3950,var(--ink))] opacity-50"></div>
+      <div class="h-[380px] rounded-xl bg-[linear-gradient(135deg,#33514f,var(--teal-strong))] opacity-50"></div>
       <div class="grid content-start gap-4 pt-2">
         <div class="h-7 w-3/5 rounded-md border bg-card"></div>
         <div class="h-12 w-2/5 rounded-md border bg-card"></div>
@@ -25,7 +25,7 @@
       <section class="grid gap-11 py-2.5 lg:grid-cols-2">
         <!-- 图区 -->
         <div>
-          <div class="relative grid h-[300px] place-items-center overflow-hidden rounded-xl border bg-card sm:h-[380px]" :class="images.length ? '' : 'bg-[linear-gradient(135deg,#7b74f2,var(--red))]'">
+          <div class="relative grid h-[300px] place-items-center overflow-hidden rounded-xl border bg-card sm:h-[380px]" :class="images.length ? '' : 'bg-[linear-gradient(135deg,#f0566e,var(--red))]'">
             <img v-if="currentImage" :src="currentImage" :alt="getLocalizedText(product.title)" class="absolute inset-0 h-full w-full object-contain" />
             <Package v-else class="h-[110px] w-[110px] text-white/95" />
           </div>

@@ -1,12 +1,12 @@
 <template>
   <RouterLink
     :to="`/products/${product.slug}`"
-    class="group flex items-center gap-3 rounded-lg border bg-card p-2.5 transition hover:border-hairline-strong hover:shadow-[var(--shadow-sm)] sm:gap-3.5 sm:p-3"
+    class="group flex items-center gap-3 rounded-xl border bg-card p-2.5 transition hover:border-hairline-strong hover:shadow-[var(--shadow-sm)] sm:gap-3.5 sm:p-3"
     :class="{ 'opacity-[0.74]': soldOut }"
   >
     <!-- Thumbnail -->
     <span
-      class="relative grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-[11px] sm:h-16 sm:w-16"
+      class="relative grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-[18px] sm:h-16 sm:w-16"
       :class="coverClass"
     >
       <img v-if="coverImage" :src="coverImage" :alt="title" loading="lazy" class="absolute inset-0 h-full w-full object-cover" @error="imageErrored = true" />
@@ -86,12 +86,13 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
+// 封面渐变：石榴红 / 深青 / 莓果 / 奶油金 / 深青墨，轮换不撞色
 const covers = [
-  'bg-[linear-gradient(135deg,#7b74f2,var(--red))]',
-  'bg-[linear-gradient(135deg,#1cc0bf,var(--teal))]',
-  'bg-[linear-gradient(135deg,#9b6cf5,var(--plum))]',
-  'bg-[linear-gradient(135deg,#f7bd4e,var(--gold))]',
-  'bg-[linear-gradient(135deg,#3a3950,var(--ink))]',
+  'bg-[linear-gradient(135deg,#f0566e,var(--red))]',
+  'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
+  'bg-[linear-gradient(135deg,#c65d7b,var(--plum))]',
+  'bg-[linear-gradient(135deg,#f7c873,var(--gold))]',
+  'bg-[linear-gradient(135deg,#33514f,var(--teal-strong))]',
 ]
 const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
 

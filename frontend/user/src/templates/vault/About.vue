@@ -37,11 +37,11 @@
             <span>WhatsApp</span>
           </a>
           <a v-if="contactConfig?.email" :href="`mailto:${contactConfig.email}`" class="flex items-center justify-center gap-3 rounded-md border bg-secondary p-4 font-bold text-muted-foreground transition hover:border-hairline-strong hover:text-foreground">
-            <Mail class="h-6 w-6 flex-none text-[#f59e0b]" />
+            <Mail class="h-6 w-6 flex-none text-[#ce2740]" />
             <span>{{ t('footer.email') }}</span>
           </a>
           <a v-if="contactConfig?.support_url" :href="contactConfig.support_url" :target="contactConfig.support_url.startsWith('https://') ? '_blank' : undefined" rel="noopener noreferrer" class="flex items-center justify-center gap-3 rounded-md border bg-secondary p-4 font-bold text-muted-foreground transition hover:border-hairline-strong hover:text-foreground">
-            <Headphones class="h-6 w-6 flex-none text-[#8b5cf6]" />
+            <Headphones class="h-6 w-6 flex-none text-[#0e5a5e]" />
             <span>{{ t('footer.supportUrl') }}</span>
           </a>
         </div>

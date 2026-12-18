@@ -54,23 +54,23 @@
   },
   "vault": {
     "hero": {
-      "badge": "For developers & teams · Auto delivery",
+      "badge": "Meow — auto-delivered after checkout",
       "titleLead": "Top-ups, keys, memberships — ",
       "titleHl": "delivered in seconds.",
       "lede": "Game cards, streaming memberships, software licenses, gift cards and AI tools — auto-delivered the moment you pay.",
       "searchButton": "Search",
       "hot": "Popular:",
-      "trustFast": "Auto-delivered after payment",
+      "trustFast": "Auto-delivered right after payment",
       "trustSecure": "Alipay / USDT / PayPal",
       "trustRefund": "Issues handled promptly"
     },
-    "categoriesTitle": "Browse by category",
+    "categoriesTitle": "Pick a cozy category",
     "allCategories": "All categories",
     "footer": {
       "shop": "Shop",
       "support": "Support",
       "legal": "Legal",
-      "tagline": "Digital goods, auto-delivered. Keys, licenses and top-ups delivered on payment.",
+      "tagline": "Keys, licenses and top-ups, auto-delivered to you right after payment. Easy does it.",
       "faq": "FAQ",
       "payAlipay": "Alipay",
       "payWechat": "WeChat"
@@ -84,9 +84,9 @@
       "gemini": "Pro · Ultra",
       "grok": "Plus · Premium · Super",
       "sms": "Global numbers · instant codes",
-      "default": "Browse products"
+      "default": "Take a peek inside"
     },
-    "featuredDesc": "Price, stock and delivery type are on each card. Open one to check specs and warranty before ordering.",
+    "featuredDesc": "Price, stock and delivery type are right on each card. Open one to check the specs and warranty, then order when ready.",
     "detailCheckTitle": "30-second check before ordering",
     "detailCheckAccount": "1. Your account meets the product requirements",
     "detailCheckCdk": "2. Delivered CDKs cannot be voided; unused CDKs are not refundable"

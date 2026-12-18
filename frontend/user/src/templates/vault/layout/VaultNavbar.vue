@@ -2,7 +2,7 @@
   <header class="vault-navbar theme-navbar fixed inset-x-0 top-0 z-50 bg-background text-foreground">
     <NavbarContainer class="flex h-[70px] items-center gap-3 sm:gap-5 min-[900px]:grid min-[900px]:grid-cols-[var(--navbar-columns)]">
       <RouterLink class="inline-flex min-w-0 max-w-[min(24vw,16rem)] items-center justify-self-start gap-2.5 text-[19px] font-extrabold tracking-[-0.02em] text-foreground" to="/" :title="brandName">
-        <img v-if="brandLogo" :src="brandLogo" :alt="brandName" class="h-8 min-w-0 max-w-[120px] object-contain sm:max-w-[160px]" />
+        <img v-if="brandLogo" :src="brandLogo" :alt="brandName" class="h-8 min-w-0 max-w-[120px] rounded-none object-contain sm:max-w-[160px]" />
         <span v-else class="truncate">{{ brandName }}</span>
       </RouterLink>
 

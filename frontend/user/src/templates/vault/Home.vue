@@ -5,7 +5,7 @@
 
     <!-- 信任条：交付/兑换/规则一眼可见，兑换与接码直达 -->
     <section class="mx-auto w-full max-w-[1180px] px-4 pt-3 sm:px-6">
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-2.5 text-[13px] font-semibold text-muted-foreground">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border bg-card px-4 py-2.5 text-[13px] font-semibold text-muted-foreground">
         <span class="inline-flex items-center gap-1.5"><Zap class="h-4 w-4 text-primary" />{{ t('vault.hero.trustFast') }}</span>
         <span class="inline-flex items-center gap-1.5"><ShieldCheck class="h-4 w-4 text-primary" />{{ t('vault.trustRedeem') }}</span>
         <span class="inline-flex items-center gap-1.5"><Lock class="h-4 w-4 text-primary" />{{ t('vault.hero.trustSecure') }}</span>
@@ -35,7 +35,7 @@
               <input
                 ref="searchInputRef"
                 v-model="searchQuery"
-                class="h-11 w-full rounded-xl border border-border bg-card pl-10 pr-10 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground hover:border-hairline-strong"
+                class="h-11 w-full rounded-full border border-border bg-card pl-10 pr-10 text-[15px] text-foreground transition-colors placeholder:text-muted-foreground hover:border-hairline-strong"
                 :placeholder="t('products.searchBoxPlaceholder')"
                 :aria-label="t('products.searchLabel')"
               />
@@ -44,7 +44,7 @@
 
             <!-- 骨架 -->
             <div v-if="listLoading" class="space-y-2.5">
-              <div v-for="i in 8" :key="i" class="h-[76px] rounded-lg border bg-card"></div>
+              <div v-for="i in 8" :key="i" class="h-[76px] rounded-xl border bg-card"></div>
             </div>
 
             <!-- 分组列表 -->
@@ -52,7 +52,7 @@
               <div v-for="group in listProductGroups" :key="group.categoryId ?? 'uncategorized'">
                 <div class="mb-2.5 flex items-center gap-2 px-0.5">
                   <span class="h-4 w-1 flex-none rounded-full bg-primary"></span>
-                  <img v-if="group.categoryIcon" :src="getImageUrl(group.categoryIcon)" :alt="group.categoryName" loading="lazy" class="h-5 w-5 flex-none rounded object-cover" />
+                  <img v-if="group.categoryIcon" :src="getImageUrl(group.categoryIcon)" :alt="group.categoryName" loading="lazy" class="h-5 w-5 flex-none rounded-lg object-cover" />
                   <span class="min-w-0 truncate text-sm font-bold text-foreground">{{ group.categoryName }}</span>
                   <span class="flex-none text-xs text-muted-foreground">({{ group.products.length }})</span>
                 </div>
@@ -81,7 +81,7 @@
             </div>
 
             <!-- 空态 -->
-            <div v-else class="flex flex-col items-center gap-3 rounded-lg border border-dashed py-14 text-center text-muted-foreground">
+            <div v-else class="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
               <component :is="(searchQuery || selectedCategory) ? SearchX : PackageOpen" class="h-12 w-12 opacity-60" />
               <p>{{ (searchQuery || selectedCategory) ? t('products.emptyFiltered') : t('products.empty') }}</p>
               <Button v-if="searchQuery || selectedCategory" variant="outline" size="sm" class="mt-2 rounded-full" @click="resetFilters">{{ t('products.clearFilters') }}</Button>
@@ -103,18 +103,19 @@
           <RouterLink
             v-for="cat in topCategories"
             :key="cat.id"
-            class="group flex h-[76px] items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:translate-y-0 max-lg:last:col-span-2"
+            class="group relative flex h-[76px] items-center gap-3 overflow-hidden rounded-2xl border bg-card px-3.5 py-3 transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:translate-y-0 max-lg:last:col-span-2"
             :to="`/categories/${cat.slug}`"
           >
-            <span class="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-xl border bg-white">
+            <PawPrint class="pointer-events-none absolute -bottom-3 -right-2 h-14 w-14 rotate-[-14deg] text-primary/10 transition group-hover:text-primary/20" aria-hidden="true" />
+            <span class="relative grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-2xl border bg-[color:var(--red-soft)]">
               <img v-if="cat.icon" :src="getImageUrl(cat.icon)" :alt="catName(cat)" loading="lazy" class="h-full w-full object-cover" />
               <Tag v-else class="h-6 w-6 text-primary" />
             </span>
-            <span class="min-w-0 flex-1">
+            <span class="relative min-w-0 flex-1">
               <span class="block truncate text-[15px] font-bold leading-snug text-foreground">{{ catName(cat) }}</span>
               <span class="mt-0.5 block truncate text-xs leading-snug text-muted-foreground">{{ catDesc(cat) }}</span>
             </span>
-            <ChevronRight class="h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+            <ChevronRight class="relative h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
           </RouterLink>
         </div>
       </section>
@@ -130,7 +131,7 @@
         </div>
 
         <div v-if="productsLoading" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div v-for="i in 10" :key="i" class="h-[280px] rounded-lg border bg-card"></div>
+          <div v-for="i in 10" :key="i" class="h-[280px] rounded-2xl border bg-card"></div>
         </div>
         <div v-else-if="products.length" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <VaultProductCard
@@ -141,7 +142,7 @@
             @quick-buy="openQuickBuy"
           />
         </div>
-        <div v-else class="flex flex-col items-center gap-3 rounded-lg border border-dashed py-14 text-center text-muted-foreground">
+        <div v-else class="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
           <PackageOpen class="h-12 w-12 opacity-60" />
           <p>{{ t('home.featured.empty') }}</p>
         </div>
@@ -156,7 +157,7 @@
           <RouterLink
             v-for="post in posts"
             :key="post.id"
-            class="block h-full rounded-lg border bg-card p-[22px] transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]"
+            class="block h-full rounded-2xl border bg-card p-[22px] transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]"
             :to="`/blog/${post.slug}`"
           >
             <span class="text-[12.5px] font-semibold text-muted-foreground">{{ formatDate(post.published_at) }}</span>
@@ -188,7 +189,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, Lock, PackageOpen, Search, SearchX, ShieldCheck, Tag, X, Zap } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Lock, PackageOpen, PawPrint, Search, SearchX, ShieldCheck, Tag, X, Zap } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { categoryAPI, postAPI, productAPI } from '../../api'
 import { buildCategoryGroups, type PublicCategory } from '../../utils/category'
