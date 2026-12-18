@@ -168,6 +168,18 @@ const (
 	AffiliateCommissionTypeOrder = "order"
 )
 
+// 推广档案类型：standard 为自动分销推广员，agent 为后台开通的大代理（利润分成）。
+const (
+	AffiliateProfileTypeStandard = "standard"
+	AffiliateProfileTypeAgent    = "agent"
+)
+
+// 佣金计提模式：amount 按订单金额返利，profit 按利润分成（大代理）。
+const (
+	AffiliateCommissionModeAmount = "amount"
+	AffiliateCommissionModeProfit = "profit"
+)
+
 // 推广返利提现状态常量
 const (
 	AffiliateWithdrawStatusPendingReview = "pending_review"

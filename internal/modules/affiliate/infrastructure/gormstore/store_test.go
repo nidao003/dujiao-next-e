@@ -29,7 +29,7 @@ func openTestStore(t *testing.T) (*Store, *gorm.DB) {
 		&userdomain.User{},
 		&orderdomain.Order{},
 		&affiliatedomain.Profile{},
-		&affiliatedomain.Click{},
+		&affiliatedomain.Click{}, &affiliatedomain.Link{},
 		&affiliatedomain.Commission{},
 		&affiliatedomain.WithdrawRequest{},
 	); err != nil {

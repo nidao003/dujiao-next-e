@@ -698,6 +698,31 @@
         "withdrawChannelRequired": "Please enter withdraw channel",
         "withdrawAccountRequired": "Please enter withdraw account",
         "withdrawFailed": "Failed to submit withdraw request, please try again later"
+      },
+      "agent": {
+        "title": "Agent Center",
+        "subtitle": "Profit share {percent}% · orders, cost and income details",
+        "today": "Today",
+        "month": "This month",
+        "total": "Total",
+        "orders": "Orders",
+        "sale": "Sales",
+        "cost": "Cost",
+        "profit": "Profit",
+        "share": "Your share",
+        "linksTitle": "Share links",
+        "linkNamePlaceholder": "Link name, e.g. Channel A",
+        "createLink": "New link",
+        "linkEmpty": "No share links yet",
+        "clicks": "Clicks",
+        "copy": "Copy",
+        "enable": "Enable",
+        "disable": "Disable",
+        "ordersTitle": "Order details",
+        "ordersEmpty": "No orders yet",
+        "product": "Product",
+        "sourceLink": "Source link",
+        "payoutInfo": "Offline payout: {method} {note} {time}"
       }
     },
     "reseller": {

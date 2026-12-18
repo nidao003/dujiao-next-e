@@ -208,7 +208,7 @@ func setupAffiliateServiceTest(t *testing.T) (*affiliateapp.Service, *gorm.DB, a
 	if err != nil {
 		t.Fatalf("open sqlite failed: %v", err)
 	}
-	if err := db.AutoMigrate(&userdomain.User{}, &affiliatedomain.Profile{}, &affiliatedomain.Click{}); err != nil {
+	if err := db.AutoMigrate(&userdomain.User{}, &affiliatedomain.Profile{}, &affiliatedomain.Click{}, &affiliatedomain.Link{}, &affiliatedomain.Commission{}, &affiliatedomain.WithdrawRequest{}); err != nil {
 		t.Fatalf("auto migrate failed: %v", err)
 	}
 

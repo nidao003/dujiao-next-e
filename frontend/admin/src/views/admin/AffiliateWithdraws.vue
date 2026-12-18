@@ -123,9 +123,11 @@ const rejectWithdraw = async (row: AdminAffiliateWithdraw) => {
 const payWithdraw = async (row: AdminAffiliateWithdraw) => {
   const confirmed = await confirmAction({ description: t('admin.affiliatesWithdraws.actions.payConfirm', { id: row.id }) })
   if (!confirmed) return
+  const payoutMethod = window.prompt(t('admin.affiliatesWithdraws.actions.payoutMethodPrompt'), row.channel || '') ?? ''
+  const payoutNote = window.prompt(t('admin.affiliatesWithdraws.actions.payoutNotePrompt')) ?? ''
   operating.value = true
   try {
-    await adminAPI.payAffiliateWithdraw(row.id)
+    await adminAPI.payAffiliateWithdraw(row.id, { payout_method: payoutMethod.trim(), payout_note: payoutNote.trim() })
     notifySuccess(t('admin.affiliatesWithdraws.actions.paySuccess'))
     await fetchRows(pagination.value.page)
   } catch (err: any) {

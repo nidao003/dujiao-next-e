@@ -3,6 +3,7 @@ package application
 import (
 	"math"
 	"strings"
+	"time"
 
 	affiliatecontract "github.com/dujiao-next/internal/modules/affiliate/contract"
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
@@ -37,6 +38,8 @@ func (s *Service) GetUserDashboard(userID uint) (Dashboard, error) {
 		return dashboard, err
 	}
 	dashboard.Opened = true
+	dashboard.ProfileType = profile.ProfileType
+	dashboard.ProfitSharePercent = profile.ProfitSharePercent
 	dashboard.AffiliateCode = profile.AffiliateCode
 	dashboard.Status = profile.Status
 	dashboard.PromotionPath = "/?aff=" + profile.AffiliateCode
@@ -144,12 +147,13 @@ func (s *Service) ListAdminUsers(filter AdminProfileListFilter) ([]AdminUserItem
 		return []AdminUserItem{}, 0, nil
 	}
 	rows, total, err := s.repo.ListProfiles(affiliatecontract.ProfileListFilter{
-		Page:     filter.Page,
-		PageSize: filter.PageSize,
-		UserID:   filter.UserID,
-		Status:   strings.TrimSpace(filter.Status),
-		Code:     strings.TrimSpace(filter.Code),
-		Keyword:  strings.TrimSpace(filter.Keyword),
+		Page:        filter.Page,
+		PageSize:    filter.PageSize,
+		UserID:      filter.UserID,
+		Status:      strings.TrimSpace(filter.Status),
+		Code:        strings.TrimSpace(filter.Code),
+		Keyword:     strings.TrimSpace(filter.Keyword),
+		ProfileType: strings.TrimSpace(filter.ProfileType),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -264,4 +268,130 @@ func calcAffiliateConversion(validOrders, clicks int64) float64 {
 	}
 	value := (float64(validOrders) / float64(clicks)) * 100
 	return math.Round(value*100) / 100
+}
+
+// GetAgentDashboard 大代理总览：今日/本月/累计 + 待确认/可提现/已提现 + 链接统计。
+func (s *Service) GetAgentDashboard(userID uint) (AgentDashboard, error) {
+	var result AgentDashboard
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return result, err
+	}
+	result.IsAgent = true
+	result.Status = profile.Status
+	result.ProfitSharePercent = profile.ProfitSharePercent
+	now := time.Now()
+	dayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	for _, slot := range []struct {
+		from *time.Time
+		dst  *AgentPeriodStats
+	}{{&dayStart, &result.Today}, {&monthStart, &result.Month}, {nil, &result.Total}} {
+		agg, err := s.repo.SumAgentAggregate(profile.ID, slot.from, nil)
+		if err != nil {
+			return result, err
+		}
+		*slot.dst = AgentPeriodStats{
+			OrderCount:   agg.OrderCount,
+			SaleAmount:   money.FromDecimal(agg.SaleAmount),
+			CostAmount:   money.FromDecimal(agg.CostAmount),
+			ProfitAmount: money.FromDecimal(agg.ProfitAmount),
+			ShareAmount:  money.FromDecimal(agg.ShareAmount),
+		}
+	}
+	stats, err := s.buildProfileStats(profile.ID)
+	if err != nil {
+		return result, err
+	}
+	result.PendingCommission = stats.PendingCommission
+	result.AvailableCommission = stats.AvailableCommission
+	result.WithdrawnCommission = stats.WithdrawnCommission
+	links, err := s.ListAgentLinks(userID)
+	if err != nil {
+		return result, err
+	}
+	result.Links = links
+	return result, nil
+}
+
+// ListAgentLinks 大代理分享链接及各链接统计。
+func (s *Service) ListAgentLinks(userID uint) ([]AgentLinkItem, error) {
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return nil, err
+	}
+	links, err := s.repo.ListLinksByProfile(profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	statsMap, err := s.repo.GetLinkStatsBatch(profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]AgentLinkItem, 0, len(links))
+	for _, link := range links {
+		st := statsMap[link.ID]
+		result = append(result, AgentLinkItem{
+			ID: link.ID, Name: link.Name, Code: link.Code, Status: link.Status,
+			Path:         "/?aff=" + link.Code,
+			ClickCount:   st.ClickCount,
+			OrderCount:   st.OrderCount,
+			SaleAmount:   money.FromDecimal(st.SaleAmount),
+			ProfitAmount: money.FromDecimal(st.ProfitAmount),
+			ShareAmount:  money.FromDecimal(st.ShareAmount),
+			CreatedAt:    link.CreatedAt,
+		})
+	}
+	return result, nil
+}
+
+// ListAgentOrders 大代理订单明细：服务端按本人档案强制过滤，只能看自己的。
+func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string) ([]AgentOrderItem, int64, error) {
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, total, err := s.repo.ListCommissions(affiliatecontract.CommissionListFilter{
+		Page: page, PageSize: pageSize,
+		AffiliateProfileID: profile.ID,
+		Status:             strings.TrimSpace(status),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	links, err := s.repo.ListLinksByProfile(profile.ID)
+	if err != nil {
+		return nil, 0, err
+	}
+	linkNames := make(map[uint]string, len(links))
+	for _, link := range links {
+		linkNames[link.ID] = link.Name
+	}
+	result := make([]AgentOrderItem, 0, len(rows))
+	for _, row := range rows {
+		if row.CommissionMode != constants.AffiliateCommissionModeProfit {
+			continue
+		}
+		item := AgentOrderItem{
+			CommissionID: row.ID,
+			OrderID:      row.OrderID,
+			OrderNo:      row.Order.OrderNo,
+			Product:      row.ProductSummary,
+			SaleAmount:   row.SaleAmount,
+			CostAmount:   row.CostAmount,
+			ProfitAmount: row.ProfitAmount,
+			SharePercent: row.RatePercent,
+			ShareAmount:  row.CommissionAmount,
+			LinkID:       row.AffiliateLinkID,
+			Status:       row.Status,
+			ConfirmAt:    row.ConfirmAt,
+			AvailableAt:  row.AvailableAt,
+			CreatedAt:    row.CreatedAt,
+		}
+		if row.AffiliateLinkID != nil {
+			item.LinkName = linkNames[*row.AffiliateLinkID]
+		}
+		result = append(result, item)
+	}
+	return result, total, nil
 }

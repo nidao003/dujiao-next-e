@@ -6,6 +6,7 @@ import "time"
 type Click struct {
 	ID                 uint      `gorm:"primarykey" json:"id"`                                       // 主键
 	AffiliateProfileID uint      `gorm:"not null;index" json:"affiliate_profile_id"`                 // 推广用户ID
+	AffiliateLinkID    *uint     `gorm:"index" json:"affiliate_link_id,omitempty"`                   // 大代理分享链接ID
 	VisitorKey         string    `gorm:"type:varchar(128);index" json:"visitor_key"`                 // 访客标识
 	LandingPath        string    `gorm:"type:varchar(512)" json:"landing_path"`                      // 落地页面路径
 	Referrer           string    `gorm:"type:varchar(1024)" json:"referrer"`                         // 来源地址

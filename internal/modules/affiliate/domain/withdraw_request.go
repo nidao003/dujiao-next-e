@@ -18,6 +18,9 @@ type WithdrawRequest struct {
 	RejectReason       string       `gorm:"type:varchar(255)" json:"reject_reason"`              // 拒绝原因
 	ProcessedBy        *uint        `gorm:"index" json:"processed_by,omitempty"`                 // 审核管理员ID
 	ProcessedAt        *time.Time   `gorm:"index" json:"processed_at,omitempty"`                 // 审核时间
+	PayoutMethod       string       `gorm:"type:varchar(50)" json:"payout_method,omitempty"`     // 线下打款方式（后台标记已打款时记录）
+	PayoutNote         string       `gorm:"type:varchar(512)" json:"payout_note,omitempty"`      // 线下打款备注（如转账单号后四位）
+	PaidAt             *time.Time   `gorm:"index" json:"paid_at,omitempty"`                      // 线下打款时间
 	CreatedAt          time.Time    `gorm:"index" json:"created_at"`                             // 创建时间
 	UpdatedAt          time.Time    `gorm:"index" json:"updated_at"`                             // 更新时间
 	DeletedAt          *time.Time   `gorm:"index" json:"-"`                                      // 软删除时间

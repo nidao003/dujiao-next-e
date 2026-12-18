@@ -499,7 +499,12 @@ export const adminAPI = {
   getAffiliateCommissions: (params?: Record<string, unknown>) => api.get('/admin/affiliates/commissions', { params }),
   getAffiliateWithdraws: (params?: Record<string, unknown>) => api.get('/admin/affiliates/withdraws', { params }),
   rejectAffiliateWithdraw: (id: number, data: { reason?: string }) => api.post(`/admin/affiliates/withdraws/${id}/reject`, data),
-  payAffiliateWithdraw: (id: number) => api.post(`/admin/affiliates/withdraws/${id}/pay`, {}),
+  payAffiliateWithdraw: (id: number, data?: { payout_method?: string; payout_note?: string }) =>
+    api.post(`/admin/affiliates/withdraws/${id}/pay`, data || {}),
+  openAffiliateAgent: (data: { user_id?: number; email?: string; profit_share_percent?: number; remark?: string }) =>
+    api.post('/admin/affiliates/agents', data),
+  updateAffiliateAgent: (id: number, data: { profit_share_percent?: number; remark?: string; status?: string }) =>
+    api.patch(`/admin/affiliates/agents/${id}`, data),
   getResellerOperationsOverview: (params?: Record<string, unknown>) =>
     api.get('/admin/resellers/operations/overview', { params }),
   getResellerOperationsFinance: (params?: Record<string, unknown>) =>

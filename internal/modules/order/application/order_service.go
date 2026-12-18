@@ -62,7 +62,7 @@ type OrderMemberLevelService interface {
 
 // AffiliateOrderLifecycle 是订单域调用推广返利用例的最小端口。
 type AffiliateOrderLifecycle interface {
-	ResolveOrderAffiliateSnapshot(userID uint, rawCode, rawVisitorKey string) (*uint, string, error)
+	ResolveOrderAttribution(userID uint, rawCode, rawVisitorKey string) (*uint, string, *uint, error)
 	HandleOrderPaid(orderID uint) error
 	HandleOrderCanceled(orderID uint, reason string) error
 }
@@ -471,16 +471,18 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 	affiliateCode := affiliatedomain.NormalizeCode(input.AffiliateCode)
 	affiliateVisitorKey := strings.TrimSpace(input.AffiliateVisitorKey)
 	var affiliateProfileID *uint
+	var affiliateLinkID *uint
 	if pricingCtx != nil {
 		affiliateCode = ""
 		affiliateVisitorKey = ""
 	} else if s.affiliateSvc != nil {
-		resolvedID, resolvedCode, resolveErr := s.affiliateSvc.ResolveOrderAffiliateSnapshot(input.UserID, affiliateCode, affiliateVisitorKey)
+		resolvedID, resolvedCode, resolvedLinkID, resolveErr := s.affiliateSvc.ResolveOrderAttribution(input.UserID, affiliateCode, affiliateVisitorKey)
 		if resolveErr != nil {
 			return nil, resolveErr
 		}
 		affiliateProfileID = resolvedID
 		affiliateCode = resolvedCode
+		affiliateLinkID = resolvedLinkID
 	}
 
 	if len(input.Items) == 0 {
@@ -526,6 +528,7 @@ func (s *OrderService) createOrder(input orderCreateParams) (*orderdomain.Order,
 		PromotionID:             result.OrderPromotionID,
 		AffiliateProfileID:      affiliateProfileID,
 		AffiliateCode:           affiliateCode,
+		AffiliateLinkID:         affiliateLinkID,
 		ExpiresAt:               &expiresAt,
 		ClientIP:                strings.TrimSpace(input.ClientIP),
 		RiskIP:                  input.RiskIP,

@@ -122,6 +122,9 @@ func (r *Store) ListProfiles(filter affiliatecontract.ProfileListFilter) ([]affi
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_profiles.status = ?", status)
 	}
+	if pt := strings.TrimSpace(filter.ProfileType); pt != "" {
+		query = query.Where("affiliate_profiles.profile_type = ?", pt)
+	}
 	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.
@@ -620,6 +623,187 @@ func applyPagination(query *gorm.DB, page, pageSize int) *gorm.DB {
 		pageSize = 20
 	}
 	return query.Offset((page - 1) * pageSize).Limit(pageSize)
+}
+
+// UpdateProfileAgent 后台开通/调整大代理档案。
+func (r *Store) UpdateProfileAgent(id uint, profileType string, profitSharePercent decimal.Decimal, remark, status string, updatedAt time.Time) error {
+	if id == 0 {
+		return nil
+	}
+	return r.db.Model(&affiliatedomain.Profile{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Updates(map[string]interface{}{
+			"profile_type":         strings.TrimSpace(profileType),
+			"profit_share_percent": profitSharePercent.Round(2),
+			"agent_remark":         strings.TrimSpace(remark),
+			"status":               strings.TrimSpace(status),
+			"updated_at":           updatedAt,
+		}).Error
+}
+
+func (r *Store) CreateLink(link *affiliatedomain.Link) error { return r.db.Create(link).Error }
+
+func (r *Store) GetLinkByCode(code string) (*affiliatedomain.Link, error) {
+	normalized := strings.ToUpper(strings.TrimSpace(code))
+	if normalized == "" {
+		return nil, nil
+	}
+	var link affiliatedomain.Link
+	if err := r.db.Where("code = ? AND deleted_at IS NULL", normalized).First(&link).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &link, nil
+}
+
+func (r *Store) ListLinksByProfile(profileID uint) ([]affiliatedomain.Link, error) {
+	var rows []affiliatedomain.Link
+	if profileID == 0 {
+		return rows, nil
+	}
+	err := r.db.Where("affiliate_profile_id = ? AND deleted_at IS NULL", profileID).Order("id asc").Find(&rows).Error
+	return rows, err
+}
+
+// UpdateLinkStatus 仅允许改本人链接（profileID 强制过滤防越权）。
+func (r *Store) UpdateLinkStatus(id, profileID uint, status string, updatedAt time.Time) (int64, error) {
+	result := r.db.Model(&affiliatedomain.Link{}).
+		Where("id = ? AND affiliate_profile_id = ? AND deleted_at IS NULL", id, profileID).
+		Updates(map[string]interface{}{"status": strings.TrimSpace(status), "updated_at": updatedAt})
+	return result.RowsAffected, result.Error
+}
+
+func (r *Store) HasRecentLinkClick(linkID uint, visitorKey, landingPath string, since time.Time) (bool, error) {
+	if linkID == 0 || strings.TrimSpace(visitorKey) == "" {
+		return false, nil
+	}
+	query := r.db.Model(&affiliatedomain.Click{}).
+		Where("affiliate_link_id = ? AND visitor_key = ? AND created_at >= ?", linkID, strings.TrimSpace(visitorKey), since)
+	if path := strings.TrimSpace(landingPath); path != "" {
+		query = query.Where("landing_path = ?", path)
+	}
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return false, err
+	}
+	return total > 0, nil
+}
+
+// GetLatestAttributionByVisitorKey 访客最近一次有效点击的档案+链接（链接停用则不归因该链接）。
+func (r *Store) GetLatestAttributionByVisitorKey(visitorKey string, since time.Time) (*affiliatecontract.Attribution, error) {
+	key := strings.TrimSpace(visitorKey)
+	if key == "" {
+		return nil, nil
+	}
+	var click affiliatedomain.Click
+	err := r.db.Joins("JOIN affiliate_profiles ap ON ap.id = affiliate_clicks.affiliate_profile_id").
+		Where("affiliate_clicks.visitor_key = ? AND affiliate_clicks.created_at >= ? AND ap.status = ? AND ap.deleted_at IS NULL",
+			key, since, constants.AffiliateProfileStatusActive).
+		Order("affiliate_clicks.created_at DESC, affiliate_clicks.id DESC").Limit(1).First(&click).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	profile, err := r.GetProfileByID(click.AffiliateProfileID)
+	if err != nil || profile == nil {
+		return nil, err
+	}
+	attr := &affiliatecontract.Attribution{Profile: profile, Code: profile.AffiliateCode}
+	if click.AffiliateLinkID != nil && *click.AffiliateLinkID > 0 {
+		var link affiliatedomain.Link
+		if err := r.db.Where("id = ? AND affiliate_profile_id = ? AND status = ? AND deleted_at IS NULL",
+			*click.AffiliateLinkID, profile.ID, constants.AffiliateProfileStatusActive).First(&link).Error; err == nil {
+			attr.LinkID = click.AffiliateLinkID
+			attr.Code = link.Code
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+	}
+	return attr, nil
+}
+
+// SumAgentAggregate 大代理时段汇总（profit 模式、非失效）。
+func (r *Store) SumAgentAggregate(profileID uint, from, to *time.Time) (affiliatecontract.AgentAggregate, error) {
+	var agg affiliatecontract.AgentAggregate
+	if profileID == 0 {
+		return agg, nil
+	}
+	query := r.db.Model(&affiliatedomain.Commission{}).
+		Where("affiliate_profile_id = ? AND commission_mode = ? AND status <> ? AND deleted_at IS NULL",
+			profileID, constants.AffiliateCommissionModeProfit, constants.AffiliateCommissionStatusRejected)
+	if from != nil {
+		query = query.Where("created_at >= ?", *from)
+	}
+	if to != nil {
+		query = query.Where("created_at < ?", *to)
+	}
+	var row struct {
+		OrderCount   int64           `gorm:"column:order_count"`
+		SaleAmount   decimal.Decimal `gorm:"column:sale_amount"`
+		CostAmount   decimal.Decimal `gorm:"column:cost_amount"`
+		ProfitAmount decimal.Decimal `gorm:"column:profit_amount"`
+		ShareAmount  decimal.Decimal `gorm:"column:share_amount"`
+	}
+	err := query.Select("COUNT(DISTINCT order_id) AS order_count, COALESCE(SUM(sale_amount),0) AS sale_amount, COALESCE(SUM(cost_amount),0) AS cost_amount, COALESCE(SUM(profit_amount),0) AS profit_amount, COALESCE(SUM(commission_amount),0) AS share_amount").Scan(&row).Error
+	if err != nil {
+		return agg, err
+	}
+	agg.OrderCount = row.OrderCount
+	agg.SaleAmount = row.SaleAmount.Round(2)
+	agg.CostAmount = row.CostAmount.Round(2)
+	agg.ProfitAmount = row.ProfitAmount.Round(2)
+	agg.ShareAmount = row.ShareAmount.Round(2)
+	return agg, nil
+}
+
+// GetLinkStatsBatch 每链接点击/订单/销售/利润/分成统计。
+func (r *Store) GetLinkStatsBatch(profileID uint) (map[uint]affiliatecontract.LinkStats, error) {
+	result := make(map[uint]affiliatecontract.LinkStats)
+	if profileID == 0 {
+		return result, nil
+	}
+	var clickRows []struct {
+		LinkID uint  `gorm:"column:link_id"`
+		Total  int64 `gorm:"column:total"`
+	}
+	if err := r.db.Model(&affiliatedomain.Click{}).
+		Select("affiliate_link_id AS link_id, COUNT(*) AS total").
+		Where("affiliate_profile_id = ? AND affiliate_link_id IS NOT NULL", profileID).
+		Group("affiliate_link_id").Scan(&clickRows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range clickRows {
+		item := result[row.LinkID]
+		item.ClickCount = row.Total
+		result[row.LinkID] = item
+	}
+	var commRows []struct {
+		LinkID       uint            `gorm:"column:link_id"`
+		OrderCount   int64           `gorm:"column:order_count"`
+		SaleAmount   decimal.Decimal `gorm:"column:sale_amount"`
+		ProfitAmount decimal.Decimal `gorm:"column:profit_amount"`
+		ShareAmount  decimal.Decimal `gorm:"column:share_amount"`
+	}
+	if err := r.db.Model(&affiliatedomain.Commission{}).
+		Select("affiliate_link_id AS link_id, COUNT(DISTINCT order_id) AS order_count, COALESCE(SUM(sale_amount),0) AS sale_amount, COALESCE(SUM(profit_amount),0) AS profit_amount, COALESCE(SUM(commission_amount),0) AS share_amount").
+		Where("affiliate_profile_id = ? AND affiliate_link_id IS NOT NULL AND commission_mode = ? AND status <> ? AND deleted_at IS NULL",
+			profileID, constants.AffiliateCommissionModeProfit, constants.AffiliateCommissionStatusRejected).
+		Group("affiliate_link_id").Scan(&commRows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range commRows {
+		item := result[row.LinkID]
+		item.OrderCount = row.OrderCount
+		item.SaleAmount = row.SaleAmount.Round(2)
+		item.ProfitAmount = row.ProfitAmount.Round(2)
+		item.ShareAmount = row.ShareAmount.Round(2)
+		result[row.LinkID] = item
+	}
+	return result, nil
 }
 
 var _ affiliatecontract.Store = (*Store)(nil)
