@@ -4,8 +4,8 @@
     <VaultBannerHero />
 
     <!-- 信任条：交付/兑换/规则一眼可见，兑换与接码直达 -->
-    <section class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-3 text-[13px] font-semibold text-muted-foreground">
+    <section class="mx-auto w-full max-w-[1180px] px-4 pt-3 sm:px-6">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-2.5 text-[13px] font-semibold text-muted-foreground">
         <span class="inline-flex items-center gap-1.5"><Zap class="h-4 w-4 text-primary" />{{ t('vault.hero.trustFast') }}</span>
         <span class="inline-flex items-center gap-1.5"><ShieldCheck class="h-4 w-4 text-primary" />{{ t('vault.trustRedeem') }}</span>
         <span class="inline-flex items-center gap-1.5"><Lock class="h-4 w-4 text-primary" />{{ t('vault.hero.trustSecure') }}</span>
@@ -94,34 +94,38 @@
     <!-- ==================== 卡片模式（默认） ==================== -->
     <template v-else>
       <!-- 分类块 -->
-      <section v-if="topCategories.length" class="mx-auto w-full max-w-[1180px] px-4 py-9 sm:px-6">
-        <div class="mb-[22px] flex flex-wrap items-end justify-between gap-4">
-          <h2 class="text-[28px] font-extrabold">{{ t('vault.categoriesTitle') }}</h2>
+      <section v-if="topCategories.length" class="mx-auto w-full max-w-[1180px] px-4 pb-2 pt-6 sm:px-6">
+        <div class="mb-3.5 flex flex-wrap items-end justify-between gap-3">
+          <h2 class="text-[22px] font-extrabold leading-tight">{{ t('vault.categoriesTitle') }}</h2>
           <Button as-child variant="ghost" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('vault.allCategories') }} <ChevronRight /></RouterLink></Button>
         </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
           <RouterLink
             v-for="cat in topCategories"
             :key="cat.id"
-            class="group flex min-h-[104px] flex-col justify-between gap-3 rounded-xl border bg-card p-4 transition hover:-translate-y-[3px] hover:border-primary/50 hover:shadow-[var(--shadow)]"
+            class="group flex h-[76px] items-center gap-3 rounded-xl border bg-card px-3.5 py-3 transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:translate-y-0 max-lg:last:col-span-2"
             :to="`/categories/${cat.slug}`"
           >
-            <span class="grid h-11 w-11 place-items-center overflow-hidden rounded-xl border bg-white">
+            <span class="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-xl border bg-white">
               <img v-if="cat.icon" :src="getImageUrl(cat.icon)" :alt="catName(cat)" loading="lazy" class="h-full w-full object-cover" />
-              <Tag v-else class="h-[22px] w-[22px] text-primary" />
+              <Tag v-else class="h-6 w-6 text-primary" />
             </span>
-            <div class="flex min-w-0 items-center justify-between gap-2">
-              <span class="truncate font-bold text-foreground">{{ catName(cat) }}</span>
-              <ChevronRight class="h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-            </div>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[15px] font-bold leading-snug text-foreground">{{ catName(cat) }}</span>
+              <span class="mt-0.5 block truncate text-xs leading-snug text-muted-foreground">{{ catDesc(cat) }}</span>
+            </span>
+            <ChevronRight class="h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
           </RouterLink>
         </div>
       </section>
 
       <!-- 热门商品 -->
-      <section class="mx-auto w-full max-w-[1180px] px-4 py-9 sm:px-6">
-        <div class="mb-[22px] flex flex-wrap items-end justify-between gap-4">
-          <h2 class="text-[28px] font-extrabold">{{ t('home.featured.title') }}</h2>
+      <section class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-[22px] font-extrabold leading-tight">{{ t('home.featured.title') }}</h2>
+            <p class="mt-1 text-[13px] text-muted-foreground">{{ t('vault.featuredDesc') }}</p>
+          </div>
           <Button as-child variant="outline" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('home.featured.viewAll') }}</RouterLink></Button>
         </div>
 
@@ -144,9 +148,9 @@
       </section>
 
       <!-- 最新动态 -->
-      <section v-if="latestVisible && posts.length" class="mx-auto w-full max-w-[1180px] px-4 py-9 sm:px-6">
-        <div class="mb-[22px] flex flex-wrap items-end justify-between gap-4">
-          <h2 class="text-[28px] font-extrabold">{{ t('home.latest.title') }}</h2>
+      <section v-if="latestVisible && posts.length" class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <h2 class="text-[22px] font-extrabold leading-tight">{{ t('home.latest.title') }}</h2>
         </div>
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <RouterLink
@@ -261,6 +265,11 @@ const posts = ref<any[]>([])
 const topCategories = ref<PublicCategory[]>([])
 
 const catName = (cat: PublicCategory) => getLocalizedText(cat.name) || cat.slug || ''
+const catDesc = (cat: PublicCategory) => {
+  const key = `vault.categoryDesc.${cat.slug || ''}`
+  const text = t(key)
+  return text === key ? t('vault.categoryDesc.default') : text
+}
 
 const navBuiltin = computed(() => (appStore.config?.nav_config as { builtin?: Record<string, boolean> } | undefined)?.builtin)
 const blogEnabled = computed(() => navBuiltin.value?.blog !== false)
