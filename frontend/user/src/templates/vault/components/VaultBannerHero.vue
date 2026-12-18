@@ -35,6 +35,8 @@
         <path d="M104 126 h12 l-6 7 Z" class="vault-cat-nose" />
         <path d="M110 133 q0 8 -10 8 M110 133 q0 8 10 8" class="vault-cat-line" />
         <path d="M34 122 l30 4 M36 140 l28 -4 M186 122 l-30 4 M184 140 l-28 -4" class="vault-cat-whisker" />
+        <path d="M88 62 q4 16 0 30 M110 58 q0 18 0 32 M132 62 q-4 16 0 30 M48 96 q16 6 28 4 M172 96 q-16 6 -28 4" class="vault-cat-stripe" />
+        <circle cx="76" cy="108" r="7" class="vault-cat-eye" /><circle cx="144" cy="108" r="7" class="vault-cat-eye" />
         <circle cx="62" cy="130" r="9" class="vault-cat-blush" />
         <circle cx="158" cy="130" r="9" class="vault-cat-blush" />
       </svg>
@@ -137,12 +139,12 @@ onUnmounted(() => stopHeroAutoPlay())
 </script>
 
 <style scoped>
-/* 深青 → 青绿 → 蜜桃光晕（温暖放松，无红主色）；左侧压暗保文案对比度 */
+/* 深绿 → 清新绿 → 银灰光晕（银灰虎斑起司猫）；左侧压暗保文案对比度 */
 .vault-hero {
   background:
-    radial-gradient(480px 280px at 86% 8%, rgba(255, 201, 163, 0.55), transparent 62%),
-    radial-gradient(520px 320px at 78% 122%, rgba(255, 181, 158, 0.4), transparent 66%),
-    linear-gradient(112deg, #115e59 0%, #0f766e 58%, #3aa99a 118%);
+    radial-gradient(480px 280px at 86% 8%, rgba(220, 238, 228, 0.5), transparent 62%),
+    radial-gradient(520px 320px at 78% 122%, rgba(215, 222, 226, 0.35), transparent 66%),
+    linear-gradient(112deg, #25684b 0%, #2f7d5b 58%, #5da883 118%);
 }
 .vault-hero-paws {
   position: absolute;
@@ -161,19 +163,21 @@ onUnmounted(() => stopHeroAutoPlay())
   transform: translateY(-50%) rotate(3deg);
   pointer-events: none;
 }
-.vault-cat-moon { fill: #ffc9a3; opacity: 0.92; }
+.vault-cat-moon { fill: #dceee4; opacity: 0.92; }
 .vault-cat-fur { fill: #fafaf7; }
-.vault-cat-ear { fill: #ffb59e; }
-.vault-cat-nose { fill: #f08a80; }
-.vault-cat-blush { fill: #ffb59e; opacity: 0.55; }
+.vault-cat-ear { fill: #e8b7c3; }
+.vault-cat-nose { fill: #e58aa5; }
+.vault-cat-blush { fill: #dceee4; opacity: 0.55; }
 .vault-cat-line {
   fill: none;
-  stroke: #173a37;
+  stroke: #33413b;
   stroke-width: 5;
   stroke-linecap: round;
 }
+.vault-cat-stripe { fill:none; stroke:#7d8b92; stroke-width:6; stroke-linecap:round; }
+.vault-cat-eye { fill:#2f7d5b; }
 .vault-cat-whisker {
-  stroke: #173a37;
+  stroke: #33413b;
   stroke-width: 3.5;
   stroke-linecap: round;
   opacity: 0.85;

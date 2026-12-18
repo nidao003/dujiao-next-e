@@ -95,10 +95,10 @@ const {
 
 // 封面渐变：蜜桃 / 深青 / 蜜桃红 / 杏色 / 深青墨，轮换不撞色
 const covers = [
-  'bg-[linear-gradient(135deg,#ffb59e,var(--red))]',
+  'bg-[linear-gradient(135deg,#dceee4,var(--red))]',
   'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
-  'bg-[linear-gradient(135deg,#f08a80,var(--plum))]',
-  'bg-[linear-gradient(135deg,#ffc9a3,var(--gold))]',
+  'bg-[linear-gradient(135deg,#8fd0ae,var(--plum))]',
+  'bg-[linear-gradient(135deg,#d7dee2,var(--gold))]',
   'bg-[linear-gradient(135deg,#33514f,var(--teal-strong))]',
 ]
 const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
