@@ -17,4 +17,7 @@ export const affiliateAPI = {
     setAgentLinkStatus: (id: number, data: { status: string }) =>
         userApi.patch(`/affiliate/agent/links/${id}/status`, data),
     agentOrders: (params?: any) => userApi.get('/affiliate/agent/orders', { params }),
+    bindInvite: (data: { affiliate_code?: string; affiliate_visitor_key?: string }) =>
+        userApi.post('/affiliate/invite/bind', data),
+    agentSubAgents: () => userApi.get('/affiliate/agent/sub-agents'),
 }

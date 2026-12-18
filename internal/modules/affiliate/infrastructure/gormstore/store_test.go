@@ -30,7 +30,7 @@ func openTestStore(t *testing.T) (*Store, *gorm.DB) {
 		&orderdomain.Order{},
 		&affiliatedomain.Profile{},
 		&affiliatedomain.Click{}, &affiliatedomain.Link{},
-		&affiliatedomain.Commission{},
+		&affiliatedomain.Commission{}, &affiliatedomain.Invite{},
 		&affiliatedomain.WithdrawRequest{},
 	); err != nil {
 		t.Fatalf("migrate: %v", err)

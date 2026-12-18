@@ -2,6 +2,7 @@ package application
 
 import (
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -383,6 +384,7 @@ func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string
 			SharePercent: row.RatePercent,
 			ShareAmount:  row.CommissionAmount,
 			LinkID:       row.AffiliateLinkID,
+			SourceType:   row.SourceType,
 			Status:       row.Status,
 			ConfirmAt:    row.ConfirmAt,
 			AvailableAt:  row.AvailableAt,
@@ -391,7 +393,167 @@ func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string
 		if row.AffiliateLinkID != nil {
 			item.LinkName = linkNames[*row.AffiliateLinkID]
 		}
+		if item.SourceType == "" {
+			item.SourceType = constants.AffiliateCommissionSourceDirect
+		}
+		if row.SourceProfileID != nil {
+			if src, err := s.repo.GetProfileByID(*row.SourceProfileID); err == nil && src != nil {
+				item.SourceName = maskAccount(src.User.Email, src.User.DisplayName)
+			}
+		}
 		result = append(result, item)
 	}
 	return result, total, nil
+}
+
+// maskAccount 账号脱敏：邮箱保留首字符与域名，昵称保留首字。
+func maskAccount(email, displayName string) string {
+	email = strings.TrimSpace(email)
+	if email != "" {
+		parts := strings.SplitN(email, "@", 2)
+		name := []rune(parts[0])
+		masked := "*"
+		if len(name) > 0 {
+			masked = string(name[0]) + "***"
+		}
+		if len(parts) == 2 {
+			return masked + "@" + parts[1]
+		}
+		return masked
+	}
+	name := []rune(strings.TrimSpace(displayName))
+	if len(name) > 0 {
+		return string(name[0]) + "***"
+	}
+	return "***"
+}
+
+// GetAgentSubAgents 大代理子代理视图：递归全部下级，仅本人下级、账号脱敏。
+func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
+	result := AgentSubAgents{
+		SaleAmount: money.FromDecimal(decimal.Zero), ProfitAmount: money.FromDecimal(decimal.Zero),
+		ShareAmount: money.FromDecimal(decimal.Zero), Items: []AgentSubAgentItem{},
+	}
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return result, err
+	}
+	// BFS 收集全部下级（防环、限深 10）
+	type node struct {
+		invite affiliatedomain.Invite
+		level  int
+	}
+	nodes := []node{}
+	seenUsers := map[uint]bool{userID: true}
+	frontier := []uint{profile.ID}
+	for level := 1; level <= 1 && len(frontier) > 0; level++ { // 两层口径：只看直属下级
+		invites, err := s.repo.ListInvitesByInviterProfileIDs(frontier)
+		if err != nil {
+			return result, err
+		}
+		nextUserIDs := []uint{}
+		for _, invite := range invites {
+			if seenUsers[invite.UserID] {
+				continue
+			}
+			seenUsers[invite.UserID] = true
+			nodes = append(nodes, node{invite: invite, level: level})
+			nextUserIDs = append(nextUserIDs, invite.UserID)
+		}
+		if len(nextUserIDs) == 0 {
+			break
+		}
+		profiles, err := s.repo.ListProfilesByUserIDs(nextUserIDs)
+		if err != nil {
+			return result, err
+		}
+		frontier = frontier[:0]
+		for _, p := range profiles {
+			frontier = append(frontier, p.ID)
+		}
+	}
+	if len(nodes) == 0 {
+		return result, nil
+	}
+	inviteeUserIDs := make([]uint, 0, len(nodes))
+	for _, n := range nodes {
+		inviteeUserIDs = append(inviteeUserIDs, n.invite.UserID)
+	}
+	profiles, err := s.repo.ListProfilesByUserIDs(inviteeUserIDs)
+	if err != nil {
+		return result, err
+	}
+	profileByUser := make(map[uint]affiliatedomain.Profile, len(profiles))
+	profileIDs := make([]uint, 0, len(profiles))
+	for _, p := range profiles {
+		profileByUser[p.UserID] = p
+		profileIDs = append(profileIDs, p.ID)
+	}
+	// 每人邀请人数
+	inviteCounts := map[uint]int64{}
+	if len(profileIDs) > 0 {
+		childInvites, err := s.repo.ListInvitesByInviterProfileIDs(profileIDs)
+		if err != nil {
+			return result, err
+		}
+		for _, ci := range childInvites {
+			inviteCounts[ci.InviterProfileID]++
+		}
+	}
+	orderStats, err := s.repo.GetProfileOrderStatsBatch(profileIDs)
+	if err != nil {
+		return result, err
+	}
+	subStats, err := s.repo.GetAgentSubSourceStatsBatch(profile.ID)
+	if err != nil {
+		return result, err
+	}
+	// 用户资料（脱敏）：有档案的用档案预载；无档案的逐个查（下级量级小）
+	for _, n := range nodes {
+		item := AgentSubAgentItem{
+			UserID: n.invite.UserID, Level: n.level, JoinedAt: n.invite.CreatedAt,
+			SaleAmount: money.FromDecimal(decimal.Zero), ProfitAmount: money.FromDecimal(decimal.Zero),
+			ShareAmount: money.FromDecimal(decimal.Zero),
+		}
+		if p, ok := profileByUser[n.invite.UserID]; ok {
+			item.IsSubAgent = true
+			item.ProfileType = p.ProfileType
+			item.AffiliateCode = p.AffiliateCode
+			item.Account = maskAccount(p.User.Email, p.User.DisplayName)
+			item.InviteCount = inviteCounts[p.ID]
+			if st, ok := orderStats[p.ID]; ok {
+				item.OrderCount = st.OrderCount
+				item.SaleAmount = money.FromDecimal(st.SaleAmount)
+				item.ProfitAmount = money.FromDecimal(st.ProfitAmount)
+			}
+			if st, ok := subStats[p.ID]; ok {
+				// 以子代理来源分成记录为准（订单/销售/利润与分成同口径）
+				item.OrderCount = st.OrderCount
+				item.SaleAmount = money.FromDecimal(st.SaleAmount)
+				item.ProfitAmount = money.FromDecimal(st.ProfitAmount)
+				item.ShareAmount = money.FromDecimal(st.ShareAmount)
+			}
+			result.SubAgentCount++
+		} else if s.userRepo != nil {
+			if u, err := s.userRepo.GetByID(n.invite.UserID); err == nil && u != nil {
+				item.Account = maskAccount(u.Email, u.DisplayName)
+			}
+		}
+		if item.Account == "" {
+			item.Account = "***"
+		}
+		result.Items = append(result.Items, item)
+		result.OrderCount += item.OrderCount
+		result.SaleAmount = money.FromDecimal(result.SaleAmount.Decimal.Add(item.SaleAmount.Decimal).Round(2))
+		result.ProfitAmount = money.FromDecimal(result.ProfitAmount.Decimal.Add(item.ProfitAmount.Decimal).Round(2))
+		result.ShareAmount = money.FromDecimal(result.ShareAmount.Decimal.Add(item.ShareAmount.Decimal).Round(2))
+	}
+	result.InviteeCount = int64(len(nodes))
+	sort.Slice(result.Items, func(i, j int) bool {
+		if result.Items[i].ShareAmount.Decimal.Equal(result.Items[j].ShareAmount.Decimal) {
+			return result.Items[i].JoinedAt.Before(result.Items[j].JoinedAt)
+		}
+		return result.Items[i].ShareAmount.Decimal.GreaterThan(result.Items[j].ShareAmount.Decimal)
+	})
+	return result, nil
 }

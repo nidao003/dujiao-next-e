@@ -26,6 +26,8 @@ type Commission struct {
 	SaleAmount         money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"sale_amount"`                                                      // 实付快照
 	CostAmount         money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"cost_amount"`                                                      // 成本快照
 	ProfitAmount       money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"profit_amount"`                                                    // 利润快照
+	SourceType         string       `gorm:"type:varchar(20);not null;default:'direct';index" json:"source_type"`                                           // direct 直推 / sub 子代理
+	SourceProfileID    *uint        `gorm:"index" json:"source_profile_id,omitempty"`                                                                      // 子代理档案ID（source_type=sub）
 	ProductSummary     string       `gorm:"type:varchar(512)" json:"product_summary,omitempty"`                                                            // 商品摘要快照
 	CreatedAt          time.Time    `gorm:"index" json:"created_at"`                                                                                       // 创建时间
 	UpdatedAt          time.Time    `gorm:"index" json:"updated_at"`                                                                                       // 更新时间

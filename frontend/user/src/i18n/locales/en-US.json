@@ -722,7 +722,17 @@
         "ordersEmpty": "No orders yet",
         "product": "Product",
         "sourceLink": "Source link",
-        "payoutInfo": "Offline payout: {method} {note} {time}"
+        "payoutInfo": "Offline payout: {method} {note} {time}",
+        "subAgentsTitle": "Sub-agents",
+        "subAgentsEmpty": "No invitees yet. Share your links and they will appear here after registering",
+        "subAgentCount": "Sub-agents",
+        "inviteeCount": "Invitees",
+        "account": "Account",
+        "joinedAt": "Joined",
+        "inviteCount": "Invited",
+        "notOpenedSub": "Not opened",
+        "directSource": "Direct",
+        "subSource": "Sub-agent"
       }
     },
     "reseller": {

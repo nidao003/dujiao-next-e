@@ -807,3 +807,102 @@ func (r *Store) GetLinkStatsBatch(profileID uint) (map[uint]affiliatecontract.Li
 }
 
 var _ affiliatecontract.Store = (*Store)(nil)
+
+// CreateInvite 创建邀请绑定（user_id 唯一，重复绑定由唯一索引拦截）。
+func (r *Store) CreateInvite(invite *affiliatedomain.Invite) error { return r.db.Create(invite).Error }
+
+// GetInviteByUserID 查用户的上级绑定。
+func (r *Store) GetInviteByUserID(userID uint) (*affiliatedomain.Invite, error) {
+	if userID == 0 {
+		return nil, nil
+	}
+	var invite affiliatedomain.Invite
+	if err := r.db.Where("user_id = ? AND deleted_at IS NULL", userID).First(&invite).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &invite, nil
+}
+
+// ListInvitesByInviterProfileIDs 批量查一批邀请人的下级绑定。
+func (r *Store) ListInvitesByInviterProfileIDs(profileIDs []uint) ([]affiliatedomain.Invite, error) {
+	rows := []affiliatedomain.Invite{}
+	if len(profileIDs) == 0 {
+		return rows, nil
+	}
+	err := r.db.Where("inviter_profile_id IN ? AND deleted_at IS NULL", profileIDs).
+		Order("id asc").Find(&rows).Error
+	return rows, err
+}
+
+// ListProfilesByUserIDs 批量按用户ID查推广档案（含用户资料供脱敏展示）。
+func (r *Store) ListProfilesByUserIDs(userIDs []uint) ([]affiliatedomain.Profile, error) {
+	rows := []affiliatedomain.Profile{}
+	if len(userIDs) == 0 {
+		return rows, nil
+	}
+	err := r.db.Preload("User", "deleted_at IS NULL").
+		Where("user_id IN ? AND affiliate_profiles.deleted_at IS NULL", userIDs).
+		Find(&rows).Error
+	return rows, err
+}
+
+// GetAgentSubSourceStatsBatch 大代理各子代理来源的分成汇总。
+func (r *Store) GetAgentSubSourceStatsBatch(agentProfileID uint) (map[uint]affiliatecontract.SubSourceAggregate, error) {
+	result := make(map[uint]affiliatecontract.SubSourceAggregate)
+	if agentProfileID == 0 {
+		return result, nil
+	}
+	var rows []struct {
+		SourceProfileID uint            `gorm:"column:source_profile_id"`
+		OrderCount      int64           `gorm:"column:order_count"`
+		SaleAmount      decimal.Decimal `gorm:"column:sale_amount"`
+		ProfitAmount    decimal.Decimal `gorm:"column:profit_amount"`
+		ShareAmount     decimal.Decimal `gorm:"column:share_amount"`
+	}
+	err := r.db.Model(&affiliatedomain.Commission{}).
+		Select("source_profile_id, COUNT(DISTINCT order_id) AS order_count, COALESCE(SUM(sale_amount),0) AS sale_amount, COALESCE(SUM(profit_amount),0) AS profit_amount, COALESCE(SUM(commission_amount),0) AS share_amount").
+		Where("affiliate_profile_id = ? AND source_type = ? AND source_profile_id IS NOT NULL AND status <> ? AND deleted_at IS NULL",
+			agentProfileID, constants.AffiliateCommissionSourceSub, constants.AffiliateCommissionStatusRejected).
+		Group("source_profile_id").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.SourceProfileID] = affiliatecontract.SubSourceAggregate{
+			OrderCount: row.OrderCount, SaleAmount: row.SaleAmount.Round(2),
+			ProfitAmount: row.ProfitAmount.Round(2), ShareAmount: row.ShareAmount.Round(2),
+		}
+	}
+	return result, nil
+}
+
+// GetProfileOrderStatsBatch 一批档案自身直推订单汇总（非失效）。
+func (r *Store) GetProfileOrderStatsBatch(profileIDs []uint) (map[uint]affiliatecontract.ProfileOrderAggregate, error) {
+	result := make(map[uint]affiliatecontract.ProfileOrderAggregate)
+	if len(profileIDs) == 0 {
+		return result, nil
+	}
+	var rows []struct {
+		AffiliateProfileID uint            `gorm:"column:affiliate_profile_id"`
+		OrderCount         int64           `gorm:"column:order_count"`
+		SaleAmount         decimal.Decimal `gorm:"column:sale_amount"`
+		ProfitAmount       decimal.Decimal `gorm:"column:profit_amount"`
+	}
+	err := r.db.Model(&affiliatedomain.Commission{}).
+		Select("affiliate_profile_id, COUNT(DISTINCT order_id) AS order_count, COALESCE(SUM(sale_amount),0) AS sale_amount, COALESCE(SUM(profit_amount),0) AS profit_amount").
+		Where("affiliate_profile_id IN ? AND commission_type = ? AND status <> ? AND deleted_at IS NULL",
+			profileIDs, constants.AffiliateCommissionTypeOrder, constants.AffiliateCommissionStatusRejected).
+		Group("affiliate_profile_id").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.AffiliateProfileID] = affiliatecontract.ProfileOrderAggregate{
+			OrderCount: row.OrderCount, SaleAmount: row.SaleAmount.Round(2), ProfitAmount: row.ProfitAmount.Round(2),
+		}
+	}
+	return result, nil
+}

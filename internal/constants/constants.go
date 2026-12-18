@@ -165,7 +165,14 @@ const (
 
 // 推广返利佣金类型常量
 const (
-	AffiliateCommissionTypeOrder = "order"
+	AffiliateCommissionTypeOrder    = "order"     // 直推订单佣金/分成
+	AffiliateCommissionTypeAgentSub = "agent_sub" // 子代理订单给大代理的利润分成
+)
+
+// 佣金来源：direct 直推，sub 子代理带来的订单。
+const (
+	AffiliateCommissionSourceDirect = "direct"
+	AffiliateCommissionSourceSub    = "sub"
 )
 
 // 推广档案类型：standard 为自动分销推广员，agent 为后台开通的大代理（利润分成）。

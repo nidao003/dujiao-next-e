@@ -20,6 +20,8 @@ func RegisterUserRoutes(user gin.IRoutes, handler *Handler) {
 	user.POST("/affiliate/agent/links", handler.CreateAgentLink)
 	user.PATCH("/affiliate/agent/links/:id/status", handler.SetAgentLinkStatus)
 	user.GET("/affiliate/agent/orders", handler.ListAgentOrders)
+	user.POST("/affiliate/invite/bind", handler.BindInvite)
+	user.GET("/affiliate/agent/sub-agents", handler.GetAgentSubAgents)
 }
 
 // RegisterAdminRoutes 注册后台推广用户管理路由。

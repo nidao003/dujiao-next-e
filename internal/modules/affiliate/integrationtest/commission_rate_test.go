@@ -145,7 +145,7 @@ func TestHandleOrderPaidResolvesPerItemAffiliateRate(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			_, db, _ := setupAffiliateServiceTest(t)
-			if err := db.AutoMigrate(&affiliatedomain.Commission{}); err != nil {
+			if err := db.AutoMigrate(&affiliatedomain.Commission{}, &affiliatedomain.Invite{}); err != nil {
 				t.Fatalf("migrate commission: %v", err)
 			}
 			promoter := createAffiliateTestUser(t, db, "promoter@example.com")

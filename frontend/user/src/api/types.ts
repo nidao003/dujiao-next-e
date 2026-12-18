@@ -240,8 +240,35 @@ export interface AgentOrderData {
     share_amount: string
     link_id?: number
     link_name?: string
+    source_type?: string
+    source_name?: string
     status: string
     created_at: string
+}
+
+export interface AgentSubAgentItemData {
+    user_id: number
+    account: string
+    level: number
+    is_sub_agent: boolean
+    profile_type?: string
+    affiliate_code?: string
+    joined_at: string
+    invite_count: number
+    order_count: number
+    sale_amount: string
+    profit_amount: string
+    share_amount: string
+}
+
+export interface AgentSubAgentsData {
+    sub_agent_count: number
+    invitee_count: number
+    order_count: number
+    sale_amount: string
+    profit_amount: string
+    share_amount: string
+    items: AgentSubAgentItemData[]
 }
 
 export interface AffiliateWithdrawData {

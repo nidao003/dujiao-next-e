@@ -105,7 +105,7 @@ func setupChannelAffiliateHandlerTest(t *testing.T) (*gorm.DB, *httptest.Server)
 		&fulfillmentdomain.Fulfillment{},
 		&affiliatedomain.Profile{},
 		&affiliatedomain.Click{}, &affiliatedomain.Link{},
-		&affiliatedomain.Commission{},
+		&affiliatedomain.Commission{}, &affiliatedomain.Invite{},
 		&affiliatedomain.WithdrawRequest{},
 	); err != nil {
 		t.Fatalf("auto migrate failed: %v", err)

@@ -152,10 +152,39 @@ type AgentOrderItem struct {
 	ShareAmount  money.Amount `json:"share_amount"`
 	LinkID       *uint        `json:"link_id,omitempty"`
 	LinkName     string       `json:"link_name,omitempty"`
+	SourceType   string       `json:"source_type"` // direct 直推 / sub 子代理
+	SourceName   string       `json:"source_name,omitempty"`
 	Status       string       `json:"status"`
 	ConfirmAt    *time.Time   `json:"confirm_at,omitempty"`
 	AvailableAt  *time.Time   `json:"available_at,omitempty"`
 	CreatedAt    time.Time    `json:"created_at"`
+}
+
+// AgentSubAgentItem 大代理下级（子代理）一行，账号脱敏。
+type AgentSubAgentItem struct {
+	UserID        uint         `json:"user_id"`
+	Account       string       `json:"account"` // 脱敏邮箱/昵称
+	Level         int          `json:"level"`   // 1=直属下级，2+=更深层级
+	IsSubAgent    bool         `json:"is_sub_agent"`
+	ProfileType   string       `json:"profile_type,omitempty"`
+	AffiliateCode string       `json:"affiliate_code,omitempty"`
+	JoinedAt      time.Time    `json:"joined_at"`
+	InviteCount   int64        `json:"invite_count"` // 其邀请人数
+	OrderCount    int64        `json:"order_count"`
+	SaleAmount    money.Amount `json:"sale_amount"`
+	ProfitAmount  money.Amount `json:"profit_amount"`
+	ShareAmount   money.Amount `json:"share_amount"` // 给大代理带来的分成
+}
+
+// AgentSubAgents 大代理子代理视图：汇总 + 下级列表。
+type AgentSubAgents struct {
+	SubAgentCount int64               `json:"sub_agent_count"` // 已开通分销的下级数
+	InviteeCount  int64               `json:"invitee_count"`   // 全部下级人数（含未开通）
+	OrderCount    int64               `json:"order_count"`     // 子代理来源订单
+	SaleAmount    money.Amount        `json:"sale_amount"`
+	ProfitAmount  money.Amount        `json:"profit_amount"`
+	ShareAmount   money.Amount        `json:"share_amount"`
+	Items         []AgentSubAgentItem `json:"items"`
 }
 
 // AdminOpenAgentInput 后台开通大代理输入。

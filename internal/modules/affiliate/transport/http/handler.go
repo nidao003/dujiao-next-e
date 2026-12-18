@@ -30,6 +30,8 @@ type Service interface {
 	CreateAgentLink(userID uint, name string) (*affiliatedomain.Link, error)
 	SetAgentLinkStatus(userID, linkID uint, status string) error
 	ListAgentOrders(userID uint, page, pageSize int, status string) ([]affiliateapp.AgentOrderItem, int64, error)
+	BindInvite(userID uint, rawCode, rawVisitorKey string) (*affiliatedomain.Invite, error)
+	GetAgentSubAgents(userID uint) (affiliateapp.AgentSubAgents, error)
 }
 
 type trackClickRequest struct {
@@ -320,4 +322,39 @@ func (h *Handler) ListAgentOrders(c *gin.Context) {
 		return
 	}
 	response.SuccessWithPage(c, rows, response.BuildPagination(page, pageSize, total))
+}
+
+type bindInviteRequest struct {
+	AffiliateCode       string `json:"affiliate_code"`
+	AffiliateVisitorKey string `json:"affiliate_visitor_key"`
+}
+
+// BindInvite 登录/注册后绑定邀请上级（首次绑定不可更改，静默失败不影响登录）。
+func (h *Handler) BindInvite(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	var req bindInviteRequest
+	_ = c.ShouldBindJSON(&req)
+	invite, err := h.svc.BindInvite(uid, req.AffiliateCode, req.AffiliateVisitorKey)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		return
+	}
+	response.Success(c, gin.H{"bound": invite != nil})
+}
+
+// GetAgentSubAgents 大代理子代理视图（非大代理 forbidden）。
+func (h *Handler) GetAgentSubAgents(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	data, err := h.svc.GetAgentSubAgents(uid)
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, data)
 }

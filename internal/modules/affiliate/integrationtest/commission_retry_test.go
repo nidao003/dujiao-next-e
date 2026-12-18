@@ -41,7 +41,7 @@ func TestHandleOrderPaidSkipsRefundedOrder(t *testing.T) {
 	} {
 		t.Run(tc.status, func(t *testing.T) {
 			_, db, _ := setupAffiliateServiceTest(t)
-			if err := db.AutoMigrate(&affiliatedomain.Commission{}); err != nil {
+			if err := db.AutoMigrate(&affiliatedomain.Commission{}, &affiliatedomain.Invite{}); err != nil {
 				t.Fatalf("migrate commission: %v", err)
 			}
 			promoter := createAffiliateTestUser(t, db, "promoter@example.com")

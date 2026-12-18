@@ -29,6 +29,7 @@ export type {
     AgentDashboardData,
     AgentLinkData,
     AgentOrderData,
+    AgentSubAgentsData,
     ResellerProfileSummaryData,
     ResellerManagementProfileData,
     ResellerDomainData,
