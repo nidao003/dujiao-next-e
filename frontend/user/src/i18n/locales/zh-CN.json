@@ -295,6 +295,7 @@
       "orders": "我的订单",
       "wallet": "我的钱包",
       "affiliate": "推广返利",
+      "agent": "大代理中心",
       "reseller": "分销中心",
       "giftCard": "礼品卡兑换",
       "api": "API 对接"
@@ -592,6 +593,9 @@
       "opening": "开通中...",
       "openSuccess": "推广返利已开通",
       "affiliateCode": "联盟ID",
+      "defaultAffiliateCode": "默认联盟ID（默认链接）",
+      "agentLinksGuide": "管理专属分享链接",
+      "agentUnavailable": "当前账号未开通大代理，如需开通请联系站点客服。",
       "copyPromotionUrl": "复制推广链接",
       "copySuccess": "推广链接已复制",
       "disabledNotice": "你的推广资格已被停用：不会产生新的佣金，提现也已暂停。如有疑问请联系站点客服。",

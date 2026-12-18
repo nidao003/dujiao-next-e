@@ -225,6 +225,13 @@ const router = createRouter({
             meta: { requiresUserAuth: true }
         },
         {
+            path: '/me/agent',
+            name: 'personal-center-agent',
+            component: templateView('PersonalCenter', () => import('../views/PersonalCenter.vue')),
+            props: { section: 'agent' },
+            meta: { requiresUserAuth: true }
+        },
+        {
             path: '/me/reseller',
             name: 'personal-center-reseller',
             redirect: '/reseller',
