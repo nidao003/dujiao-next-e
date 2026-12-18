@@ -31,12 +31,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           date_tag="$(date -u +%Y.%m.%d)"
+          day="$(date -u +%d)"
           sequence=1
-          latest="$(git tag -l "v${date_tag}.*" --sort=-v:refname | head -n 1)"
+          latest="$(git tag -l "v${date_tag}*" --sort=-v:refname | head -n 1)"
           if [ -n "$latest" ]; then
-            sequence=$(( ${latest##*.} + 1 ))
+            sequence=$(( ${latest##*.} % 100 + 1 ))
           fi
-          tag="v${date_tag}.${sequence}"
+          # GoReleaser 要求三段 SemVer；最后一段为「日 * 100 + 当日序号」。
+          tag="v${date_tag}$(( 10#$day * 100 + sequence ))"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$tag" -m "Release $tag"
