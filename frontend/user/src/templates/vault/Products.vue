@@ -35,12 +35,12 @@
 
       <!-- 商品区 -->
       <section>
-        <div v-if="loading" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(228px,1fr))]">
+        <div v-if="loading" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           <div v-for="i in 9" :key="i" class="h-[280px] rounded-lg border bg-card"></div>
         </div>
 
         <template v-else-if="products.length">
-          <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(228px,1fr))]">
+          <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             <VaultProductCard
               v-for="(product, idx) in products"
               :key="product.id"

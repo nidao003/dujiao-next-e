@@ -11,10 +11,11 @@ import (
 )
 
 type fakeGenerator struct {
-	xml    string
-	robots string
-	err    error
-	base   string
+	xml         string
+	robots      string
+	err         error
+	base        string
+	includeLLMs bool
 }
 
 func (f *fakeGenerator) Generate(_ context.Context, baseURL string) (string, error) {
@@ -22,15 +23,26 @@ func (f *fakeGenerator) Generate(_ context.Context, baseURL string) (string, err
 	return f.xml, f.err
 }
 
-func (f *fakeGenerator) GenerateRobots(baseURL string) string {
+func (f *fakeGenerator) GenerateLLMs(_ context.Context, baseURL, _ string) (string, error) {
 	f.base = baseURL
+	return "# llms", nil
+}
+
+func (f *fakeGenerator) GenerateRobots(baseURL string, includeLLMs bool) string {
+	f.base = baseURL
+	f.includeLLMs = includeLLMs
 	return f.robots
 }
 
 type fakeBrand struct {
-	url string
-	err error
+	url      string
+	err      error
+	template string
 }
+
+func (f fakeBrand) GetSiteName() (string, error) { return "Demo", nil }
+
+func (f fakeBrand) GetStorefrontTemplate() (string, error) { return f.template, nil }
 
 func (f fakeBrand) GetSiteURL() (string, error) {
 	return f.url, f.err
@@ -108,5 +120,39 @@ func TestGetRobotsFallsBackWhenGeneratorMissing(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "User-agent: *") {
 		t.Fatalf("unexpected robots body %q", w.Body.String())
+	}
+}
+
+// llms/Content-Signal 仅 vault 模板启用，classic 站点保持原行为。
+func TestLLMsOnlyForVaultTemplate(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		template string
+		wantLLMs int
+		wantFlag bool
+	}{
+		{template: "vault", wantLLMs: http.StatusOK, wantFlag: true},
+		{template: "classic", wantLLMs: http.StatusNotFound, wantFlag: false},
+		{template: "atelier", wantLLMs: http.StatusNotFound, wantFlag: false},
+		{template: "", wantLLMs: http.StatusNotFound, wantFlag: false},
+	} {
+		gen := &fakeGenerator{robots: "User-agent: *\n"}
+		handler := NewHandler(gen, fakeBrand{url: "https://shop.example", template: tc.template})
+
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/llms.txt", nil)
+		handler.GetLLMs(c)
+		if w.Code != tc.wantLLMs {
+			t.Fatalf("template %q llms status want %d got %d", tc.template, tc.wantLLMs, w.Code)
+		}
+
+		w = httptest.NewRecorder()
+		c, _ = gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodGet, "/robots.txt", nil)
+		handler.GetRobots(c)
+		if gen.includeLLMs != tc.wantFlag {
+			t.Fatalf("template %q robots includeLLMs want %v got %v", tc.template, tc.wantFlag, gen.includeLLMs)
+		}
 	}
 }

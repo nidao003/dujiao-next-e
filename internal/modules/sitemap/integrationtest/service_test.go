@@ -242,7 +242,16 @@ func TestSitemapServiceIncludesActiveContent(t *testing.T) {
 func TestSitemapServiceGenerateRobotsIncludesSitemapURL(t *testing.T) {
 	svc, _ := newSitemapServiceForTest(t, nil)
 
-	body := svc.GenerateRobots("https://example.com")
+	body := svc.GenerateRobots("https://example.com", false)
+	if strings.Contains(body, "Content-Signal") || strings.Contains(body, "llms.txt") {
+		t.Errorf("classic robots should not contain llms extras\noutput:\n%s", body)
+	}
+	vaultBody := svc.GenerateRobots("https://example.com", true)
+	for _, s := range []string{"Content-Signal: ai-train=no", "# llms.txt: https://example.com/llms.txt"} {
+		if !strings.Contains(vaultBody, s) {
+			t.Errorf("vault robots should contain %q\noutput:\n%s", s, vaultBody)
+		}
+	}
 
 	mustContain := []string{
 		"User-agent: *",

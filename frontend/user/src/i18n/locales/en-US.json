@@ -74,7 +74,10 @@
       "faq": "FAQ",
       "payAlipay": "Alipay",
       "payWechat": "WeChat"
-    }
+    },
+    "trustRedeem": "In-site redemption · no password needed",
+    "redeemNow": "Redeem now",
+    "smsNow": "SMS numbers"
   },
   "atelier": {
     "trustAuto": "24/7 automated instant delivery",

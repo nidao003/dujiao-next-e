@@ -379,6 +379,21 @@ func (s *Service) GetSiteBrand() (SiteBrand, error) {
 	}, nil
 }
 
+// GetStorefrontTemplate 获取站点店面模板（site_config.storefront_template），未配置时回落 classic。
+func (s *Service) GetStorefrontTemplate() (string, error) {
+	if s == nil {
+		return constants.StorefrontTemplateDefault, nil
+	}
+	value, err := s.GetByKey(constants.SettingKeySiteConfig)
+	if err != nil {
+		return constants.StorefrontTemplateDefault, err
+	}
+	if value == nil {
+		return constants.StorefrontTemplateDefault, nil
+	}
+	return normalizeStorefrontTemplate(value[constants.SettingFieldStorefrontTemplate]), nil
+}
+
 // GetWalletOnlyPayment 获取是否仅允许钱包余额支付
 func (s *Service) GetWalletOnlyPayment() bool {
 	if s == nil {
