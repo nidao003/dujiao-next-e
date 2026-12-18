@@ -28,6 +28,10 @@ type Service interface {
 	GetAgentDashboard(userID uint) (affiliateapp.AgentDashboard, error)
 	ListAgentLinks(userID uint) ([]affiliateapp.AgentLinkItem, error)
 	CreateAgentLink(userID uint, name string) (*affiliatedomain.Link, error)
+	CreateAgentLinkWithCode(userID uint, name, code string) (*affiliatedomain.Link, error)
+	UpdateAgentLink(userID, linkID uint, name, code string) (*affiliatedomain.Link, error)
+	DeleteAgentLink(userID, linkID uint) error
+	ListAgentLinksPage(userID uint, page, pageSize int, keyword string) ([]affiliateapp.AgentLinkItem, int64, error)
 	SetAgentLinkStatus(userID, linkID uint, status string) error
 	ListAgentOrders(userID uint, page, pageSize int, status string) ([]affiliateapp.AgentOrderItem, int64, error)
 	BindInvite(userID uint, rawCode, rawVisitorKey string) (*affiliatedomain.Invite, error)
@@ -224,6 +228,7 @@ func (h *Handler) ApplyAffiliateWithdraw(c *gin.Context) {
 
 type createAgentLinkRequest struct {
 	Name string `json:"name"`
+	Code string `json:"code"`
 }
 
 type agentLinkStatusRequest struct {
@@ -238,6 +243,14 @@ func respondAgentError(c *gin.Context, err error) {
 		ginutil.RespondError(c, response.CodeNotFound, "error.bad_request", nil)
 	case errors.Is(err, affiliateapp.ErrProfileStatusInvalid):
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+	case errors.Is(err, affiliateapp.ErrLinkLimit):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.agent_link_limit", nil)
+	case errors.Is(err, affiliateapp.ErrLinkCodeTaken):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.agent_link_code_taken", nil)
+	case errors.Is(err, affiliateapp.ErrCodeInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.agent_link_code_invalid", nil)
+	case errors.Is(err, affiliateapp.ErrLinkInUse):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.agent_link_in_use", nil)
 	default:
 		ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
 	}
@@ -262,12 +275,13 @@ func (h *Handler) ListAgentLinks(c *gin.Context) {
 	if !ok {
 		return
 	}
-	rows, err := h.svc.ListAgentLinks(uid)
+	page, pageSize := ginutil.ParsePagination(c)
+	rows, total, err := h.svc.ListAgentLinksPage(uid, page, pageSize, strings.TrimSpace(c.Query("keyword")))
 	if err != nil {
 		respondAgentError(c, err)
 		return
 	}
-	response.Success(c, rows)
+	response.SuccessWithPage(c, rows, response.BuildPagination(page, pageSize, total))
 }
 
 func (h *Handler) CreateAgentLink(c *gin.Context) {
@@ -277,7 +291,7 @@ func (h *Handler) CreateAgentLink(c *gin.Context) {
 	}
 	var req createAgentLinkRequest
 	_ = c.ShouldBindJSON(&req)
-	link, err := h.svc.CreateAgentLink(uid, req.Name)
+	link, err := h.svc.CreateAgentLinkWithCode(uid, req.Name, req.Code)
 	if err != nil {
 		respondAgentError(c, err)
 		return
@@ -304,6 +318,46 @@ func (h *Handler) SetAgentLinkStatus(c *gin.Context) {
 		return
 	}
 	if err := h.svc.SetAgentLinkStatus(uid, id, req.Status); err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, gin.H{"ok": true})
+}
+
+func (h *Handler) UpdateAgentLink(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	var req createAgentLinkRequest
+	_ = c.ShouldBindJSON(&req)
+	link, err := h.svc.UpdateAgentLink(uid, id, req.Name, req.Code)
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, gin.H{
+		"id": link.ID, "name": link.Name, "code": link.Code, "status": link.Status,
+		"path": "/?aff=" + link.Code, "created_at": link.CreatedAt,
+	})
+}
+
+func (h *Handler) DeleteAgentLink(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	if err := h.svc.DeleteAgentLink(uid, id); err != nil {
 		respondAgentError(c, err)
 		return
 	}

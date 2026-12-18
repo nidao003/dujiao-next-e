@@ -90,23 +90,33 @@
       </div>
 
       <div id="agent-links" class="rounded-2xl border bg-card p-7 shadow-sm">
-        <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.linksTitle') }}</h3>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.linksTitle') }}</h3>
+          <span class="text-sm text-muted-foreground">{{ t('personalCenter.affiliate.agent.linkCount', { n: agentLinksTotal }) }}</span>
+        </div>
         <form class="mt-4 flex flex-wrap gap-3" @submit.prevent="handleCreateLink">
-          <Input v-model="newLinkName" type="text" class="h-11 w-full md:w-64" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
+          <Input v-model="newLinkName" type="text" class="h-11 w-full md:w-56" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
+          <Input v-model="newLinkCode" type="text" class="h-11 w-full md:w-56" :placeholder="t('personalCenter.affiliate.agent.linkCodePlaceholder')" />
           <Button type="submit" :disabled="creatingLink" class="h-11 px-5 font-bold">{{ t('personalCenter.affiliate.agent.createLink') }}</Button>
         </form>
-        <div v-if="!agentDashboard.links?.length" class="mt-4 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        <div class="mt-3 flex flex-wrap gap-3">
+          <Input v-model="linkKeyword" type="text" class="h-10 w-full md:w-64" :placeholder="t('personalCenter.affiliate.agent.linkSearchPlaceholder')" @keyup.enter="loadAgentLinks(1)" />
+          <Button type="button" variant="outline" class="h-10" @click="loadAgentLinks(1)">{{ t('personalCenter.affiliate.agent.search') }}</Button>
+        </div>
+        <div v-if="!agentLinks.length" class="mt-4 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
           {{ t('personalCenter.affiliate.agent.linkEmpty') }}
         </div>
         <div v-else class="mt-4 space-y-3">
-          <div v-for="link in agentDashboard.links" :key="link.id" class="rounded-xl border p-4">
+          <div v-for="link in agentLinks" :key="link.id" class="rounded-xl border p-4">
             <div class="flex flex-wrap items-center gap-2">
               <b class="text-foreground">{{ link.name }}</b>
               <Badge :variant="link.status === 'active' ? 'success' : 'neutral'" size="sm">{{ link.status === 'active' ? t('personalCenter.affiliate.agent.enable') : t('personalCenter.affiliate.agent.disable') }}</Badge>
+              <span class="rounded-md border border-border bg-muted/30 px-1.5 py-0.5 font-mono text-xs text-foreground">{{ link.code }}</span>
               <span class="text-xs text-muted-foreground break-all">{{ origin }}{{ link.path }}</span>
             </div>
             <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span>{{ t('personalCenter.affiliate.agent.clicks') }} {{ link.click_count }}</span>
+              <span>{{ t('personalCenter.affiliate.agent.inviteeCount') }} {{ link.invite_count || 0 }}</span>
               <span>{{ t('personalCenter.affiliate.agent.orders') }} {{ link.order_count }}</span>
               <span>{{ t('personalCenter.affiliate.agent.sale') }} {{ link.sale_amount }}</span>
               <span>{{ t('personalCenter.affiliate.agent.profit') }} {{ link.profit_amount }}</span>
@@ -117,9 +127,18 @@
               <Button type="button" variant="outline" size="sm" @click="toggleLink(link)">
                 {{ link.status === 'active' ? t('personalCenter.affiliate.agent.disable') : t('personalCenter.affiliate.agent.enable') }}
               </Button>
+              <Button type="button" variant="outline" size="sm" @click="startEditLink(link)">{{ t('personalCenter.affiliate.agent.edit') }}</Button>
+              <Button type="button" variant="outline" size="sm" @click="deleteLink(link)">{{ t('personalCenter.affiliate.agent.delete') }}</Button>
             </div>
+            <form v-if="editingLinkId === link.id" class="mt-3 flex flex-wrap gap-2" @submit.prevent="handleUpdateLink(link)">
+              <Input v-model="editLinkName" type="text" class="h-10 w-full md:w-48" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
+              <Input v-model="editLinkCode" type="text" class="h-10 w-full md:w-48" :placeholder="t('personalCenter.affiliate.agent.linkCodePlaceholder')" />
+              <Button type="submit" size="sm" class="h-10">{{ t('personalCenter.affiliate.agent.save') }}</Button>
+              <Button type="button" variant="outline" size="sm" class="h-10" @click="editingLinkId = 0">{{ t('personalCenter.affiliate.agent.cancel') }}</Button>
+            </form>
           </div>
         </div>
+        <PaginationNav :current-page="agentLinksPagination.page" :total-pages="agentLinksPagination.total_page" :loading="agentLinksLoading" :scroll-top="false" @change-page="loadAgentLinks" />
       </div>
 
       <div class="rounded-2xl border bg-card p-7 shadow-sm">
@@ -140,6 +159,7 @@
             <TableHeader>
               <TableRow class="bg-muted/50">
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.account') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sourceLink') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.joinedAt') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.inviteCount') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.orders') }}</TableHead>
@@ -151,6 +171,7 @@
             <TableBody>
               <TableRow v-for="item in agentSubAgents.items" :key="item.user_id">
                 <TableCell class="px-4 text-xs text-foreground">{{ item.account }}<span v-if="!item.is_sub_agent" class="ml-1 text-muted-foreground">({{ t('personalCenter.affiliate.agent.notOpenedSub') }})</span></TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.link_name || '-' }}<span v-if="item.link_code" class="ml-1 font-mono">({{ item.link_code }})</span></TableCell>
                 <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.joined_at) }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.invite_count }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.order_count }}</TableCell>
@@ -194,7 +215,7 @@
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.cost_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.profit_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs font-bold">{{ item.share_amount }}</TableCell>
-                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.source_type === 'sub' ? `${t('personalCenter.affiliate.agent.subSource')} ${item.source_name || ''}` : (item.link_name || t('personalCenter.affiliate.agent.directSource')) }}</TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.source_type === 'sub' ? `${t('personalCenter.affiliate.agent.subSource')} ${item.source_name || ''} · ` : '' }}{{ item.link_name || t('personalCenter.affiliate.agent.directSource') }}<span v-if="item.link_code" class="ml-1 font-mono">({{ item.link_code }})</span></TableCell>
                 <TableCell class="px-4"><Badge :variant="commissionStatusVariant(item.status)" size="sm">{{ commissionStatusLabel(item.status) }}</Badge></TableCell>
                 <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.created_at) }}</TableCell>
               </TableRow>
@@ -396,7 +417,16 @@ const agentOrders = ref<AgentOrderData[]>([])
 const agentSubAgents = ref<AgentSubAgentsData | null>(null)
 const agentOrdersLoading = ref(false)
 const newLinkName = ref('')
+const newLinkCode = ref('')
 const creatingLink = ref(false)
+const agentLinks = ref<AgentLinkData[]>([])
+const agentLinksTotal = ref(0)
+const agentLinksLoading = ref(false)
+const linkKeyword = ref('')
+const agentLinksPagination = reactive({ page: 1, page_size: 20, total: 0, total_page: 1 })
+const editingLinkId = ref(0)
+const editLinkName = ref('')
+const editLinkCode = ref('')
 const origin = typeof window !== 'undefined' ? window.location.origin : ''
 const isAgent = computed(() => dashboard.value?.profile_type === 'agent')
 const agentPeriods = computed(() => {
@@ -513,7 +543,21 @@ const loadAgentData = async () => {
   } catch {
     agentDashboard.value = null
   }
-  await loadAgentOrders(1)
+  await Promise.all([loadAgentOrders(1), loadAgentLinks(agentLinksPagination.page)])
+}
+
+const loadAgentLinks = async (page = 1) => {
+  agentLinksLoading.value = true
+  try {
+    const response = await affiliateAPI.agentLinks({ page, page_size: agentLinksPagination.page_size, keyword: linkKeyword.value.trim() })
+    agentLinks.value = response.data.data || []
+    Object.assign(agentLinksPagination, response.data.pagination || agentLinksPagination)
+    if (!linkKeyword.value.trim()) agentLinksTotal.value = agentLinksPagination.total
+  } catch {
+    agentLinks.value = agentDashboard.value?.links || []
+  } finally {
+    agentLinksLoading.value = false
+  }
 }
 
 const loadAgentOrders = async (page = 1) => {
@@ -532,8 +576,9 @@ const loadAgentOrders = async (page = 1) => {
 const handleCreateLink = async () => {
   creatingLink.value = true
   try {
-    await affiliateAPI.createAgentLink({ name: newLinkName.value.trim() })
+    await affiliateAPI.createAgentLink({ name: newLinkName.value.trim(), code: newLinkCode.value.trim() })
     newLinkName.value = ''
+    newLinkCode.value = ''
     await loadAgentData()
   } catch (err: any) {
     panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }
@@ -545,6 +590,32 @@ const handleCreateLink = async () => {
 const toggleLink = async (link: AgentLinkData) => {
   try {
     await affiliateAPI.setAgentLinkStatus(link.id, { status: link.status === 'active' ? 'disabled' : 'active' })
+    await loadAgentData()
+  } catch (err: any) {
+    panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }
+  }
+}
+
+const startEditLink = (link: AgentLinkData) => {
+  editingLinkId.value = link.id
+  editLinkName.value = link.name
+  editLinkCode.value = link.code
+}
+
+const handleUpdateLink = async (link: AgentLinkData) => {
+  try {
+    await affiliateAPI.updateAgentLink(link.id, { name: editLinkName.value.trim(), code: editLinkCode.value.trim() })
+    editingLinkId.value = 0
+    await loadAgentData()
+  } catch (err: any) {
+    panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }
+  }
+}
+
+const deleteLink = async (link: AgentLinkData) => {
+  if (!window.confirm(t('personalCenter.affiliate.agent.deleteConfirm', { name: link.name }))) return
+  try {
+    await affiliateAPI.deleteAgentLink(link.id)
     await loadAgentData()
   } catch (err: any) {
     panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }

@@ -3,6 +3,7 @@ package application
 import (
 	"crypto/rand"
 	"math/big"
+	"regexp"
 	"strings"
 	"time"
 
@@ -279,15 +280,31 @@ func (s *Service) requireAgentProfile(userID uint) (*affiliatedomain.Profile, er
 	return profile, nil
 }
 
-// CreateAgentLink 大代理创建分享链接（备注名区分渠道）。
-func (s *Service) CreateAgentLink(userID uint, name string) (*affiliatedomain.Link, error) {
-	profile, err := s.requireAgentProfile(userID)
-	if err != nil {
-		return nil, err
+// MaxAgentLinks 每位大代理最多创建的分享链接数。
+const MaxAgentLinks = 500
+
+var agentLinkCodePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{2,31}$`)
+
+var reservedLinkCodes = map[string]bool{
+	"ADMIN": true, "API": true, "ME": true, "LOGIN": true, "REGISTER": true,
+	"PRODUCTS": true, "ORDERS": true, "PAY": true, "REDEEM": true, "SMS": true,
+	"BLOG": true, "NOTICE": true, "ABOUT": true, "AFF": true, "RESELLER": true,
+	"GUEST": true, "WALLET": true, "SUPPORT": true, "HELP": true,
+}
+
+// normalizeCustomLinkCode 校验自定义链接代码：3-32 位字母数字/下划线/连字符，统一大写。
+func normalizeCustomLinkCode(raw string) (string, error) {
+	code := strings.ToUpper(strings.TrimSpace(raw))
+	if code == "" {
+		return "", nil
 	}
-	if strings.TrimSpace(profile.Status) != constants.AffiliateProfileStatusActive {
-		return nil, ErrNotOpened
+	if !agentLinkCodePattern.MatchString(code) || reservedLinkCodes[code] {
+		return "", ErrCodeInvalid
 	}
+	return code, nil
+}
+
+func normalizeLinkName(name string) string {
 	linkName := strings.TrimSpace(name)
 	if linkName == "" {
 		linkName = "默认链接"
@@ -295,23 +312,81 @@ func (s *Service) CreateAgentLink(userID uint, name string) (*affiliatedomain.Li
 	if len([]rune(linkName)) > 100 {
 		linkName = string([]rune(linkName)[:100])
 	}
+	return linkName
+}
+
+// checkLinkCodeAvailable 代码不得与推广码或已有链接码冲突（excludeID 为编辑时自身）。
+func (s *Service) checkLinkCodeAvailable(code string, excludeID uint) error {
+	if existing, err := s.repo.GetProfileByCode(code); err != nil {
+		return err
+	} else if existing != nil {
+		return ErrLinkCodeTaken
+	}
+	if existing, err := s.repo.GetLinkByCode(code); err != nil {
+		return err
+	} else if existing != nil && existing.ID != excludeID {
+		return ErrLinkCodeTaken
+	}
+	return nil
+}
+
+// CreateAgentLink 大代理创建分享链接（备注名区分渠道）。
+func (s *Service) CreateAgentLink(userID uint, name string) (*affiliatedomain.Link, error) {
+	return s.CreateAgentLinkWithCode(userID, name, "")
+}
+
+// CreateAgentLinkWithCode 创建链接：备注名可自定义，代码可选自定义（空则随机生成），上限 500 条。
+func (s *Service) CreateAgentLinkWithCode(userID uint, name, rawCode string) (*affiliatedomain.Link, error) {
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(profile.Status) != constants.AffiliateProfileStatusActive {
+		return nil, ErrNotOpened
+	}
+	count, err := s.repo.CountLinksByProfile(profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if count >= MaxAgentLinks {
+		return nil, ErrLinkLimit
+	}
+	linkName := normalizeLinkName(name)
+	customCode, err := normalizeCustomLinkCode(rawCode)
+	if err != nil {
+		return nil, err
+	}
+	if customCode != "" {
+		if err := s.checkLinkCodeAvailable(customCode, 0); err != nil {
+			return nil, err
+		}
+		link := &affiliatedomain.Link{
+			AffiliateProfileID: profile.ID, Code: customCode, Name: linkName,
+			Status: constants.AffiliateProfileStatusActive,
+		}
+		if err := s.repo.CreateLink(link); err != nil {
+			if isUniqueViolation(err) {
+				return nil, ErrLinkCodeTaken
+			}
+			return nil, err
+		}
+		return link, nil
+	}
 	const maxRetry = 8
 	for i := 0; i < maxRetry; i++ {
 		code, genErr := generateAffiliateCode()
 		if genErr != nil {
 			return nil, genErr
 		}
-		// 链接码不得与档案推广码或已有链接码冲突
-		if existing, err := s.repo.GetProfileByCode(code); err != nil {
+		if err := s.checkLinkCodeAvailable(code, 0); err != nil {
+			if err == ErrLinkCodeTaken {
+				continue
+			}
 			return nil, err
-		} else if existing != nil {
-			continue
 		}
 		link := &affiliatedomain.Link{
-			AffiliateProfileID: profile.ID,
-			Code:               code,
-			Name:               linkName,
-			Status:             constants.AffiliateProfileStatusActive,
+			AffiliateProfileID: profile.ID, Code: code, Name: linkName,
+			Status: constants.AffiliateProfileStatusActive,
 		}
 		if err := s.repo.CreateLink(link); err != nil {
 			if isUniqueViolation(err) {
@@ -322,6 +397,81 @@ func (s *Service) CreateAgentLink(userID uint, name string) (*affiliatedomain.Li
 		return link, nil
 	}
 	return nil, ErrCodeInvalid
+}
+
+// UpdateAgentLink 编辑链接备注名/代码。已有绑定或订单时代码不可改（防已分享链接失效），备注名可改。
+func (s *Service) UpdateAgentLink(userID, linkID uint, name, rawCode string) (*affiliatedomain.Link, error) {
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return nil, err
+	}
+	link, err := s.repo.GetLinkByIDForProfile(linkID, profile.ID)
+	if err != nil {
+		return nil, err
+	}
+	if link == nil {
+		return nil, ErrNotFound
+	}
+	nextName := normalizeLinkName(name)
+	nextCode := link.Code
+	customCode, err := normalizeCustomLinkCode(rawCode)
+	if err != nil {
+		return nil, err
+	}
+	if customCode != "" && customCode != link.Code {
+		invites, commissions, err := s.repo.CountLinkUsage(linkID)
+		if err != nil {
+			return nil, err
+		}
+		if invites > 0 || commissions > 0 {
+			return nil, ErrLinkInUse
+		}
+		if err := s.checkLinkCodeAvailable(customCode, linkID); err != nil {
+			return nil, err
+		}
+		nextCode = customCode
+	}
+	updated, err := s.repo.UpdateLink(linkID, profile.ID, nextName, nextCode, time.Now())
+	if err != nil {
+		if isUniqueViolation(err) {
+			return nil, ErrLinkCodeTaken
+		}
+		return nil, err
+	}
+	if updated == 0 {
+		return nil, ErrNotFound
+	}
+	return s.repo.GetLinkByIDForProfile(linkID, profile.ID)
+}
+
+// DeleteAgentLink 删除链接：有人通过链接注册绑定或已有订单分成时禁止删除（可停用）。
+func (s *Service) DeleteAgentLink(userID, linkID uint) error {
+	profile, err := s.requireAgentProfile(userID)
+	if err != nil {
+		return err
+	}
+	link, err := s.repo.GetLinkByIDForProfile(linkID, profile.ID)
+	if err != nil {
+		return err
+	}
+	if link == nil {
+		return ErrNotFound
+	}
+	invites, commissions, err := s.repo.CountLinkUsage(linkID)
+	if err != nil {
+		return err
+	}
+	if invites > 0 || commissions > 0 {
+		return ErrLinkInUse
+	}
+	deleted, err := s.repo.DeleteLink(linkID, profile.ID, time.Now())
+	if err != nil {
+		return err
+	}
+	if deleted == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SetAgentLinkStatus 大代理启停自己的分享链接。

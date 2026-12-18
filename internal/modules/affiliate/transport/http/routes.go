@@ -19,6 +19,8 @@ func RegisterUserRoutes(user gin.IRoutes, handler *Handler) {
 	user.GET("/affiliate/agent/links", handler.ListAgentLinks)
 	user.POST("/affiliate/agent/links", handler.CreateAgentLink)
 	user.PATCH("/affiliate/agent/links/:id/status", handler.SetAgentLinkStatus)
+	user.PATCH("/affiliate/agent/links/:id", handler.UpdateAgentLink)
+	user.DELETE("/affiliate/agent/links/:id", handler.DeleteAgentLink)
 	user.GET("/affiliate/agent/orders", handler.ListAgentOrders)
 	user.POST("/affiliate/invite/bind", handler.BindInvite)
 	user.GET("/affiliate/agent/sub-agents", handler.GetAgentSubAgents)

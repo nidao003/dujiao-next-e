@@ -317,17 +317,49 @@ func (s *Service) GetAgentDashboard(userID uint) (AgentDashboard, error) {
 
 // ListAgentLinks 大代理分享链接及各链接统计。
 func (s *Service) ListAgentLinks(userID uint) ([]AgentLinkItem, error) {
+	items, _, err := s.ListAgentLinksPage(userID, 1, MaxAgentLinks, "")
+	return items, err
+}
+
+// ListAgentLinksPage 分页/搜索链接（最多 500 条，防列表卡顿）。
+func (s *Service) ListAgentLinksPage(userID uint, page, pageSize int, keyword string) ([]AgentLinkItem, int64, error) {
 	profile, err := s.requireAgentProfile(userID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	links, err := s.repo.ListLinksByProfile(profile.ID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
+	kw := strings.ToLower(strings.TrimSpace(keyword))
+	if kw != "" {
+		filtered := links[:0]
+		for _, link := range links {
+			if strings.Contains(strings.ToLower(link.Name), kw) || strings.Contains(strings.ToLower(link.Code), kw) {
+				filtered = append(filtered, link)
+			}
+		}
+		links = filtered
+	}
+	total := int64(len(links))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	start := (page - 1) * pageSize
+	if start > len(links) {
+		start = len(links)
+	}
+	end := start + pageSize
+	if end > len(links) {
+		end = len(links)
+	}
+	links = links[start:end]
 	statsMap, err := s.repo.GetLinkStatsBatch(profile.ID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	result := make([]AgentLinkItem, 0, len(links))
 	for _, link := range links {
@@ -342,8 +374,11 @@ func (s *Service) ListAgentLinks(userID uint) ([]AgentLinkItem, error) {
 			ShareAmount:  money.FromDecimal(st.ShareAmount),
 			CreatedAt:    link.CreatedAt,
 		})
+		if invites, _, err := s.repo.CountLinkUsage(link.ID); err == nil {
+			result[len(result)-1].InviteCount = invites
+		}
 	}
-	return result, nil
+	return result, total, nil
 }
 
 // ListAgentOrders 大代理订单明细：服务端按本人档案强制过滤，只能看自己的。
@@ -365,8 +400,10 @@ func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string
 		return nil, 0, err
 	}
 	linkNames := make(map[uint]string, len(links))
+	linkCodes := make(map[uint]string, len(links))
 	for _, link := range links {
 		linkNames[link.ID] = link.Name
+		linkCodes[link.ID] = link.Code
 	}
 	result := make([]AgentOrderItem, 0, len(rows))
 	for _, row := range rows {
@@ -392,6 +429,12 @@ func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string
 		}
 		if row.AffiliateLinkID != nil {
 			item.LinkName = linkNames[*row.AffiliateLinkID]
+			item.LinkCode = linkCodes[*row.AffiliateLinkID]
+		}
+		if item.LinkCode == "" && item.SourceType != constants.AffiliateCommissionSourceSub {
+			// 默认链接直推：标注默认链接 + 档案推广码
+			item.LinkName = "默认链接"
+			item.LinkCode = profile.AffiliateCode
 		}
 		if item.SourceType == "" {
 			item.SourceType = constants.AffiliateCommissionSourceDirect
@@ -399,6 +442,18 @@ func (s *Service) ListAgentOrders(userID uint, page, pageSize int, status string
 		if row.SourceProfileID != nil {
 			if src, err := s.repo.GetProfileByID(*row.SourceProfileID); err == nil && src != nil {
 				item.SourceName = maskAccount(src.User.Email, src.User.DisplayName)
+				if item.LinkCode == "" {
+					// 历史子代理分成未带链接：按子代理绑定来源链接回填
+					if invite, err := s.repo.GetInviteByUserID(src.UserID); err == nil && invite != nil && invite.InviterLinkID != nil {
+						item.LinkID = invite.InviterLinkID
+						item.LinkName = linkNames[*invite.InviterLinkID]
+						item.LinkCode = linkCodes[*invite.InviterLinkID]
+					}
+					if item.LinkCode == "" {
+						item.LinkName = "默认链接"
+						item.LinkCode = profile.AffiliateCode
+					}
+				}
 			}
 		}
 		result = append(result, item)
@@ -508,6 +563,11 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 	if err != nil {
 		return result, err
 	}
+	agentLinks, _ := s.repo.ListLinksByProfile(profile.ID)
+	linkByID := make(map[uint]affiliatedomain.Link, len(agentLinks))
+	for _, l := range agentLinks {
+		linkByID[l.ID] = l
+	}
 	// 用户资料（脱敏）：有档案的用档案预载；无档案的逐个查（下级量级小）
 	for _, n := range nodes {
 		item := AgentSubAgentItem{
@@ -538,6 +598,16 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 			if u, err := s.userRepo.GetByID(n.invite.UserID); err == nil && u != nil {
 				item.Account = maskAccount(u.Email, u.DisplayName)
 			}
+		}
+		if n.invite.InviterLinkID != nil {
+			if l, ok := linkByID[*n.invite.InviterLinkID]; ok {
+				item.LinkName = l.Name
+				item.LinkCode = l.Code
+			}
+		}
+		if item.LinkCode == "" {
+			item.LinkName = "默认链接"
+			item.LinkCode = profile.AffiliateCode
 		}
 		if item.Account == "" {
 			item.Account = "***"

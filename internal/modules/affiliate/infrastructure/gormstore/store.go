@@ -675,6 +675,49 @@ func (r *Store) UpdateLinkStatus(id, profileID uint, status string, updatedAt ti
 	return result.RowsAffected, result.Error
 }
 
+func (r *Store) CountLinksByProfile(profileID uint) (int64, error) {
+	var total int64
+	err := r.db.Model(&affiliatedomain.Link{}).Where("affiliate_profile_id = ? AND deleted_at IS NULL", profileID).Count(&total).Error
+	return total, err
+}
+
+func (r *Store) GetLinkByIDForProfile(id, profileID uint) (*affiliatedomain.Link, error) {
+	var link affiliatedomain.Link
+	if err := r.db.Where("id = ? AND affiliate_profile_id = ? AND deleted_at IS NULL", id, profileID).First(&link).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &link, nil
+}
+
+func (r *Store) UpdateLink(id, profileID uint, name, code string, updatedAt time.Time) (int64, error) {
+	result := r.db.Model(&affiliatedomain.Link{}).
+		Where("id = ? AND affiliate_profile_id = ? AND deleted_at IS NULL", id, profileID).
+		Updates(map[string]interface{}{"name": name, "code": code, "updated_at": updatedAt})
+	return result.RowsAffected, result.Error
+}
+
+func (r *Store) DeleteLink(id, profileID uint, deletedAt time.Time) (int64, error) {
+	result := r.db.Model(&affiliatedomain.Link{}).
+		Where("id = ? AND affiliate_profile_id = ? AND deleted_at IS NULL", id, profileID).
+		Updates(map[string]interface{}{"deleted_at": deletedAt, "updated_at": deletedAt})
+	return result.RowsAffected, result.Error
+}
+
+// CountLinkUsage 链接绑定人数与分成记录数（删除保护）。
+func (r *Store) CountLinkUsage(linkID uint) (int64, int64, error) {
+	var invites, commissions int64
+	if err := r.db.Model(&affiliatedomain.Invite{}).Where("inviter_link_id = ? AND deleted_at IS NULL", linkID).Count(&invites).Error; err != nil {
+		return 0, 0, err
+	}
+	if err := r.db.Model(&affiliatedomain.Commission{}).Where("affiliate_link_id = ? AND deleted_at IS NULL", linkID).Count(&commissions).Error; err != nil {
+		return 0, 0, err
+	}
+	return invites, commissions, nil
+}
+
 func (r *Store) HasRecentLinkClick(linkID uint, visitorKey, landingPath string, since time.Time) (bool, error) {
 	if linkID == 0 || strings.TrimSpace(visitorKey) == "" {
 		return false, nil

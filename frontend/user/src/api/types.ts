@@ -208,6 +208,7 @@ export interface AgentLinkData {
     status: string
     path: string
     click_count: number
+    invite_count?: number
     order_count: number
     sale_amount: string
     profit_amount: string
@@ -240,6 +241,7 @@ export interface AgentOrderData {
     share_amount: string
     link_id?: number
     link_name?: string
+    link_code?: string
     source_type?: string
     source_name?: string
     status: string
@@ -253,6 +255,8 @@ export interface AgentSubAgentItemData {
     is_sub_agent: boolean
     profile_type?: string
     affiliate_code?: string
+    link_name?: string
+    link_code?: string
     joined_at: string
     invite_count: number
     order_count: number
