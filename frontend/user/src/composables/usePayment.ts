@@ -1323,11 +1323,25 @@ export function usePayment() {
   watch(
     () => [channels.value, expectedOnlinePayCents.value, requiresOnlineChannel.value],
     () => {
-      if (!selectedChannelId.value) return
       if (channels.value.length === 0) return
-      const selected = findChannelByID(selectedChannelId.value)
-      if (!selected || isChannelDisabledForAmount(selected)) {
-        selectedChannelId.value = null
+      if (selectedChannelId.value) {
+        const selected = findChannelByID(selectedChannelId.value)
+        if (!selected || isChannelDisabledForAmount(selected)) {
+          selectedChannelId.value = null
+        }
+      }
+      // 默认选中支付宝；结账预选/缓存付款/已发起付款时不覆盖（用户仍可手动切换）
+      if (
+        !selectedChannelId.value &&
+        requiresOnlineChannel.value &&
+        !preselectedChannelId.value &&
+        !cachedPayment.value &&
+        !paymentResult.value
+      ) {
+        const alipay = channels.value.find(
+          (item: any) => String(item?.channel_type || '').toLowerCase() === 'alipay' && !isChannelDisabledForAmount(item)
+        )
+        if (alipay) selectedChannelId.value = Number(alipay.id) || null
       }
     },
     { deep: true }

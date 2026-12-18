@@ -915,10 +915,18 @@ export function useCheckout() {
   watch(
     () => [paymentChannels.value, expectedOnlinePayCents.value, requiresOnlineChannel.value],
     () => {
-      if (!selectedChannelId.value) return
-      const selected = paymentChannels.value.find((item: any) => Number(item?.id) === Number(selectedChannelId.value))
-      if (!selected || isChannelDisabledForAmount(selected)) {
-        selectedChannelId.value = null
+      if (selectedChannelId.value) {
+        const selected = paymentChannels.value.find((item: any) => Number(item?.id) === Number(selectedChannelId.value))
+        if (!selected || isChannelDisabledForAmount(selected)) {
+          selectedChannelId.value = null
+        }
+      }
+      // 默认选中支付宝（用户仍可手动切换其他渠道）
+      if (!selectedChannelId.value && requiresOnlineChannel.value) {
+        const alipay = paymentChannels.value.find(
+          (item: any) => String(item?.channel_type || '').toLowerCase() === 'alipay' && !isChannelDisabledForAmount(item)
+        )
+        if (alipay) selectedChannelId.value = Number(alipay.id) || null
       }
     },
     { deep: true }
