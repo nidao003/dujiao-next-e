@@ -134,19 +134,19 @@ onUnmounted(() => stopHeroAutoPlay())
 </script>
 
 <style scoped>
-/* 石榴红 → 奶油光晕 → 深青；左侧压暗保文案对比度，亮/暗模式同一品牌块 */
+/* 深青 → 青绿 → 蜜桃光晕（温暖放松，无红主色）；左侧压暗保文案对比度 */
 .vault-hero {
   background:
-    radial-gradient(480px 280px at 86% 8%, rgba(255, 249, 240, 0.5), transparent 62%),
-    radial-gradient(520px 320px at 78% 122%, rgba(14, 90, 94, 0.75), transparent 66%),
-    linear-gradient(112deg, #8f1830 0%, #ce2740 46%, #0e5a5e 118%);
+    radial-gradient(480px 280px at 86% 8%, rgba(255, 201, 163, 0.55), transparent 62%),
+    radial-gradient(520px 320px at 78% 122%, rgba(255, 181, 158, 0.4), transparent 66%),
+    linear-gradient(112deg, #0b3d3a 0%, #0f766e 58%, #2a9d8f 118%);
 }
 .vault-hero-paws {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: #fff9f0;
+  fill: #fff8ee;
   opacity: 0.16;
   pointer-events: none;
 }
@@ -158,19 +158,19 @@ onUnmounted(() => stopHeroAutoPlay())
   transform: translateY(-50%) rotate(3deg);
   pointer-events: none;
 }
-.vault-cat-moon { fill: #fff9f0; opacity: 0.92; }
-.vault-cat-fur { fill: #0e5a5e; }
-.vault-cat-ear { fill: #f2a7b3; }
-.vault-cat-nose { fill: #ce2740; }
-.vault-cat-blush { fill: #f0566e; opacity: 0.55; }
+.vault-cat-moon { fill: #ffc9a3; opacity: 0.92; }
+.vault-cat-fur { fill: #fff8ee; }
+.vault-cat-ear { fill: #ffb59e; }
+.vault-cat-nose { fill: #f08a80; }
+.vault-cat-blush { fill: #ffb59e; opacity: 0.55; }
 .vault-cat-line {
   fill: none;
-  stroke: #fff9f0;
+  stroke: #173a37;
   stroke-width: 5;
   stroke-linecap: round;
 }
 .vault-cat-whisker {
-  stroke: #fff9f0;
+  stroke: #173a37;
   stroke-width: 3.5;
   stroke-linecap: round;
   opacity: 0.85;
