@@ -11,7 +11,7 @@
           type="button"
           class="flex-none whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition-colors lg:w-full lg:rounded-xl lg:px-3 lg:py-2.5 lg:text-left"
           :class="selectedCategory === null
-            ? 'bg-primary text-white lg:bg-primary/10 lg:text-primary'
+            ? 'bg-[#ffb59e] text-[#173a37] shadow-sm'
             : 'bg-secondary text-muted-foreground hover:text-foreground lg:bg-transparent lg:hover:bg-secondary'"
           @click="$emit('select', null)"
         >
@@ -23,7 +23,7 @@
               type="button"
               class="flex min-w-0 max-w-[65vw] flex-none items-center gap-2.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors lg:w-full lg:max-w-none lg:flex-1 lg:rounded-xl lg:px-3 lg:py-2.5 lg:text-left"
               :class="selectedCategory === grp.id
-                ? 'bg-primary text-white lg:bg-primary/10 lg:text-primary'
+                ? 'bg-[#ffb59e] text-[#173a37] shadow-sm'
                 : 'bg-secondary text-muted-foreground hover:text-foreground lg:bg-transparent lg:hover:bg-secondary'"
               @click="$emit('select', grp.id)"
             >
@@ -48,7 +48,7 @@
               :key="child.id"
               type="button"
               class="hidden w-full min-w-0 truncate rounded-xl py-2 pl-9 pr-3 text-left text-[13.5px] font-semibold transition-colors lg:block"
-              :class="selectedCategory === child.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'"
+              :class="selectedCategory === child.id ? 'bg-[#ffb59e] text-[#173a37]' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'"
               @click="$emit('select', child.id)"
             >
               {{ catName(child) }}
