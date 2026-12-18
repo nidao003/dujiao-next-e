@@ -2,6 +2,7 @@ package affiliatehttp
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
@@ -35,7 +36,7 @@ type Service interface {
 	SetAgentLinkStatus(userID, linkID uint, status string) error
 	ListAgentOrders(userID uint, page, pageSize int, status string) ([]affiliateapp.AgentOrderItem, int64, error)
 	BindInvite(userID uint, rawCode, rawVisitorKey string) (*affiliatedomain.Invite, error)
-	GetAgentSubAgents(userID uint) (affiliateapp.AgentSubAgents, error)
+	GetAgentSubAgents(userID uint, linkID *uint) (affiliateapp.AgentSubAgents, error)
 }
 
 type trackClickRequest struct {
@@ -405,7 +406,17 @@ func (h *Handler) GetAgentSubAgents(c *gin.Context) {
 	if !ok {
 		return
 	}
-	data, err := h.svc.GetAgentSubAgents(uid)
+	var linkID *uint
+	if raw := c.Query("link_id"); raw != "" {
+		parsed, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", err)
+			return
+		}
+		v := uint(parsed)
+		linkID = &v
+	}
+	data, err := h.svc.GetAgentSubAgents(uid, linkID)
 	if err != nil {
 		respondAgentError(c, err)
 		return

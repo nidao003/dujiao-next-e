@@ -129,6 +129,7 @@
               </Button>
               <Button type="button" variant="outline" size="sm" @click="startEditLink(link)">{{ t('personalCenter.affiliate.agent.edit') }}</Button>
               <Button type="button" variant="outline" size="sm" @click="deleteLink(link)">{{ t('personalCenter.affiliate.agent.delete') }}</Button>
+              <Button type="button" variant="outline" size="sm" @click="viewLinkRegistrations(link)">{{ t('personalCenter.affiliate.agent.viewRegistrations') }}</Button>
             </div>
             <form v-if="editingLinkId === link.id" class="mt-3 flex flex-wrap gap-2" @submit.prevent="handleUpdateLink(link)">
               <Input v-model="editLinkName" type="text" class="h-10 w-full md:w-48" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
@@ -141,11 +142,18 @@
         <PaginationNav :current-page="agentLinksPagination.page" :total-pages="agentLinksPagination.total_page" :loading="agentLinksLoading" :scroll-top="false" @change-page="loadAgentLinks" />
       </div>
 
-      <div class="rounded-2xl border bg-card p-7 shadow-sm">
-        <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.subAgentsTitle') }}</h3>
+      <div id="agent-sub-agents" class="rounded-2xl border bg-card p-7 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.subAgentsTitle') }}</h3>
+          <div v-if="subAgentLinkFilter !== null" class="flex items-center gap-2 text-sm text-muted-foreground">
+            <span>{{ t('personalCenter.affiliate.agent.linkFilter') }}：<b class="text-foreground">{{ agentSubAgents?.link_name || '-' }}</b><span v-if="agentSubAgents?.link_code" class="ml-1 font-mono text-xs">({{ agentSubAgents.link_code }})</span></span>
+            <Button type="button" variant="outline" size="sm" @click="clearLinkFilter">{{ t('personalCenter.affiliate.agent.clearLinkFilter') }}</Button>
+          </div>
+        </div>
         <div v-if="agentSubAgents" class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
           <span>{{ t('personalCenter.affiliate.agent.subAgentCount') }} <b class="text-foreground">{{ agentSubAgents.sub_agent_count }}</b></span>
           <span>{{ t('personalCenter.affiliate.agent.inviteeCount') }} <b class="text-foreground">{{ agentSubAgents.invitee_count }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.childCount') }} <b class="text-foreground">{{ agentSubAgents.child_count || 0 }}</b></span>
           <span>{{ t('personalCenter.affiliate.agent.orders') }} <b class="text-foreground">{{ agentSubAgents.order_count }}</b></span>
           <span>{{ t('personalCenter.affiliate.agent.sale') }} <b class="text-foreground tabular-nums">{{ agentSubAgents.sale_amount }}</b></span>
           <span>{{ t('personalCenter.affiliate.agent.profit') }} <b class="text-foreground tabular-nums">{{ agentSubAgents.profit_amount }}</b></span>
@@ -160,8 +168,10 @@
               <TableRow class="bg-muted/50">
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.account') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sourceLink') }}</TableHead>
-                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.joinedAt') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.registeredAt') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.inviteCount') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.ownOrders') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.ownSale') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.orders') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sale') }}</TableHead>
                 <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.profit') }}</TableHead>
@@ -169,16 +179,37 @@
               </TableRow>
             </TableHeader>
             <TableBody>
-              <TableRow v-for="item in agentSubAgents.items" :key="item.user_id">
-                <TableCell class="px-4 text-xs text-foreground">{{ item.account }}<span v-if="!item.is_sub_agent" class="ml-1 text-muted-foreground">({{ t('personalCenter.affiliate.agent.notOpenedSub') }})</span></TableCell>
+              <template v-for="item in agentSubAgents.items" :key="item.user_id">
+              <TableRow>
+                <TableCell class="px-4 text-xs text-foreground">
+                  {{ item.account }}<span v-if="!item.is_sub_agent" class="ml-1 text-muted-foreground">({{ t('personalCenter.affiliate.agent.notOpenedSub') }})</span>
+                  <button v-if="item.children?.length" type="button" class="ml-2 font-bold text-primary hover:underline" @click="toggleChildren(item.user_id)">
+                    {{ expandedChildren[item.user_id] ? t('personalCenter.affiliate.agent.collapseChildren') : `${t('personalCenter.affiliate.agent.expandChildren')} (${item.children.length})` }}
+                  </button>
+                </TableCell>
                 <TableCell class="px-4 text-xs text-muted-foreground">{{ item.link_name || '-' }}<span v-if="item.link_code" class="ml-1 font-mono">({{ item.link_code }})</span></TableCell>
-                <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.joined_at) }}</TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.registered_at || item.joined_at) }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.invite_count }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.own_order_count || 0 }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.own_sale_amount || '0.00' }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.order_count }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.sale_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.profit_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs font-bold">{{ item.share_amount }}</TableCell>
               </TableRow>
+              <TableRow v-for="child in (expandedChildren[item.user_id] ? (item.children || []) : [])" :key="`child-${child.user_id}`" class="bg-muted/30">
+                <TableCell class="px-4 pl-10 text-xs text-foreground">↳ {{ child.account }}<span v-if="!child.is_sub_agent" class="ml-1 text-muted-foreground">({{ t('personalCenter.affiliate.agent.notOpenedSub') }})</span></TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ t('personalCenter.affiliate.agent.childrenOf') }}<span v-if="child.link_code" class="ml-1 font-mono">({{ child.link_code }})</span></TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(child.registered_at || child.joined_at) }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ child.invite_count }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ child.own_order_count || 0 }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ child.own_sale_amount || '0.00' }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">-</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">-</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">-</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">-</TableCell>
+              </TableRow>
+              </template>
             </TableBody>
           </Table>
         </div>
@@ -415,6 +446,8 @@ const dashboard = ref<AffiliateDashboardData | null>(null)
 const agentDashboard = ref<AgentDashboardData | null>(null)
 const agentOrders = ref<AgentOrderData[]>([])
 const agentSubAgents = ref<AgentSubAgentsData | null>(null)
+const subAgentLinkFilter = ref<number | null>(null)
+const expandedChildren = reactive<Record<number, boolean>>({})
 const agentOrdersLoading = ref(false)
 const newLinkName = ref('')
 const newLinkCode = ref('')
@@ -538,12 +571,36 @@ const loadAgentData = async () => {
   try {
     const response = await affiliateAPI.agentDashboard()
     agentDashboard.value = response.data.data || null
-    const subResponse = await affiliateAPI.agentSubAgents()
-    agentSubAgents.value = subResponse.data.data || null
+    await loadAgentSubAgents()
   } catch {
     agentDashboard.value = null
   }
   await Promise.all([loadAgentOrders(1), loadAgentLinks(agentLinksPagination.page)])
+}
+
+const loadAgentSubAgents = async () => {
+  try {
+    const params = subAgentLinkFilter.value === null ? undefined : { link_id: subAgentLinkFilter.value }
+    const subResponse = await affiliateAPI.agentSubAgents(params)
+    agentSubAgents.value = subResponse.data.data || null
+  } catch {
+    agentSubAgents.value = null
+  }
+}
+
+const viewLinkRegistrations = async (link: AgentLinkData) => {
+  subAgentLinkFilter.value = link.id
+  await loadAgentSubAgents()
+  document.getElementById('agent-sub-agents')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const clearLinkFilter = async () => {
+  subAgentLinkFilter.value = null
+  await loadAgentSubAgents()
+}
+
+const toggleChildren = (userId: number) => {
+  expandedChildren[userId] = !expandedChildren[userId]
 }
 
 const loadAgentLinks = async (page = 1) => {

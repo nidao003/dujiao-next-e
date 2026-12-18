@@ -65,6 +65,9 @@ export function usePersonalCenter(sectionGetter: () => PersonalSection) {
     })
   })
   const currentSection = computed<PersonalSection>(() => {
+    if (sectionGetter() === 'api') {
+      return 'overview' // 用户侧 API 申请已关闭
+    }
     if (sectionGetter() === 'reseller' && !canAccessResellerConsole.value) {
       return 'overview'
     }

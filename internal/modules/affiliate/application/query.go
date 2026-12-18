@@ -483,8 +483,10 @@ func maskAccount(email, displayName string) string {
 	return "***"
 }
 
-// GetAgentSubAgents 大代理子代理视图：递归全部下级，仅本人下级、账号脱敏。
-func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
+// GetAgentSubAgents 大代理子代理视图：按链接查看注册账号及其分享注册的账号（两层树）。
+// linkID 为 nil 看全部链接；*linkID==0 只看默认链接（无链接快照的绑定）；>0 只看该链接（须属本人）。
+// 仅本人下级、账号脱敏。
+func (s *Service) GetAgentSubAgents(userID uint, linkID *uint) (AgentSubAgents, error) {
 	result := AgentSubAgents{
 		SaleAmount: money.FromDecimal(decimal.Zero), ProfitAmount: money.FromDecimal(decimal.Zero),
 		ShareAmount: money.FromDecimal(decimal.Zero), Items: []AgentSubAgentItem{},
@@ -493,39 +495,50 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 	if err != nil {
 		return result, err
 	}
-	// BFS 收集全部下级（防环、限深 10）
+	agentLinks, _ := s.repo.ListLinksByProfile(profile.ID)
+	linkByID := make(map[uint]affiliatedomain.Link, len(agentLinks))
+	for _, l := range agentLinks {
+		linkByID[l.ID] = l
+	}
+	if linkID != nil {
+		result.LinkID = linkID
+		if *linkID == 0 {
+			result.LinkName = "默认链接"
+			result.LinkCode = profile.AffiliateCode
+		} else {
+			link, ok := linkByID[*linkID]
+			if !ok {
+				return result, ErrNotFound
+			}
+			result.LinkName = link.Name
+			result.LinkCode = link.Code
+		}
+	}
+	// 第一层：直属下级（可按链接筛选）
+	invites, err := s.repo.ListInvitesByInviterProfileIDs([]uint{profile.ID})
+	if err != nil {
+		return result, err
+	}
 	type node struct {
 		invite affiliatedomain.Invite
 		level  int
 	}
 	nodes := []node{}
 	seenUsers := map[uint]bool{userID: true}
-	frontier := []uint{profile.ID}
-	for level := 1; level <= 1 && len(frontier) > 0; level++ { // 两层口径：只看直属下级
-		invites, err := s.repo.ListInvitesByInviterProfileIDs(frontier)
-		if err != nil {
-			return result, err
+	for _, invite := range invites {
+		if seenUsers[invite.UserID] {
+			continue
 		}
-		nextUserIDs := []uint{}
-		for _, invite := range invites {
-			if seenUsers[invite.UserID] {
+		if linkID != nil {
+			if *linkID == 0 && invite.InviterLinkID != nil {
 				continue
 			}
-			seenUsers[invite.UserID] = true
-			nodes = append(nodes, node{invite: invite, level: level})
-			nextUserIDs = append(nextUserIDs, invite.UserID)
+			if *linkID > 0 && (invite.InviterLinkID == nil || *invite.InviterLinkID != *linkID) {
+				continue
+			}
 		}
-		if len(nextUserIDs) == 0 {
-			break
-		}
-		profiles, err := s.repo.ListProfilesByUserIDs(nextUserIDs)
-		if err != nil {
-			return result, err
-		}
-		frontier = frontier[:0]
-		for _, p := range profiles {
-			frontier = append(frontier, p.ID)
-		}
+		seenUsers[invite.UserID] = true
+		nodes = append(nodes, node{invite: invite, level: 1})
 	}
 	if len(nodes) == 0 {
 		return result, nil
@@ -544,14 +557,42 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 		profileByUser[p.UserID] = p
 		profileIDs = append(profileIDs, p.ID)
 	}
-	// 每人邀请人数
-	inviteCounts := map[uint]int64{}
+	// 第二层：第一层账号分享注册的账号
+	childInvitesByParent := map[uint][]affiliatedomain.Invite{} // parent profileID -> invites
+	childUserIDs := []uint{}
 	if len(profileIDs) > 0 {
 		childInvites, err := s.repo.ListInvitesByInviterProfileIDs(profileIDs)
 		if err != nil {
 			return result, err
 		}
 		for _, ci := range childInvites {
+			if seenUsers[ci.UserID] {
+				continue
+			}
+			seenUsers[ci.UserID] = true
+			childInvitesByParent[ci.InviterProfileID] = append(childInvitesByParent[ci.InviterProfileID], ci)
+			childUserIDs = append(childUserIDs, ci.UserID)
+		}
+	}
+	childProfiles, err := s.repo.ListProfilesByUserIDs(childUserIDs)
+	if err != nil {
+		return result, err
+	}
+	childProfileByUser := make(map[uint]affiliatedomain.Profile, len(childProfiles))
+	childProfileIDs := make([]uint, 0, len(childProfiles))
+	for _, p := range childProfiles {
+		childProfileByUser[p.UserID] = p
+		childProfileIDs = append(childProfileIDs, p.ID)
+	}
+	// 第二层各自邀请人数（只计数，不再展开第三层）
+	inviteCounts := map[uint]int64{}
+	allProfileIDs := append(append([]uint{}, profileIDs...), childProfileIDs...)
+	if len(allProfileIDs) > 0 {
+		grandInvites, err := s.repo.ListInvitesByInviterProfileIDs(allProfileIDs)
+		if err != nil {
+			return result, err
+		}
+		for _, ci := range grandInvites {
 			inviteCounts[ci.InviterProfileID]++
 		}
 	}
@@ -563,30 +604,55 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 	if err != nil {
 		return result, err
 	}
-	agentLinks, _ := s.repo.ListLinksByProfile(profile.ID)
-	linkByID := make(map[uint]affiliatedomain.Link, len(agentLinks))
-	for _, l := range agentLinks {
-		linkByID[l.ID] = l
+	ownStats, err := s.repo.GetUserOrderStatsBatch(append(append([]uint{}, inviteeUserIDs...), childUserIDs...))
+	if err != nil {
+		return result, err
 	}
-	// 用户资料（脱敏）：有档案的用档案预载；无档案的逐个查（下级量级小）
-	for _, n := range nodes {
+	buildItem := func(invite affiliatedomain.Invite, level int, prof *affiliatedomain.Profile) AgentSubAgentItem {
 		item := AgentSubAgentItem{
-			UserID: n.invite.UserID, Level: n.level, JoinedAt: n.invite.CreatedAt,
+			UserID: invite.UserID, Level: level, JoinedAt: invite.CreatedAt,
 			SaleAmount: money.FromDecimal(decimal.Zero), ProfitAmount: money.FromDecimal(decimal.Zero),
-			ShareAmount: money.FromDecimal(decimal.Zero),
+			ShareAmount: money.FromDecimal(decimal.Zero), OwnSaleAmount: money.FromDecimal(decimal.Zero),
 		}
-		if p, ok := profileByUser[n.invite.UserID]; ok {
+		if st, ok := ownStats[invite.UserID]; ok {
+			item.OwnOrderCount = st.OrderCount
+			item.OwnSaleAmount = money.FromDecimal(st.SaleAmount)
+		}
+		if prof != nil {
 			item.IsSubAgent = true
-			item.ProfileType = p.ProfileType
-			item.AffiliateCode = p.AffiliateCode
-			item.Account = maskAccount(p.User.Email, p.User.DisplayName)
-			item.InviteCount = inviteCounts[p.ID]
-			if st, ok := orderStats[p.ID]; ok {
+			item.ProfileType = prof.ProfileType
+			item.AffiliateCode = prof.AffiliateCode
+			item.Account = maskAccount(prof.User.Email, prof.User.DisplayName)
+			item.RegisteredAt = prof.User.CreatedAt
+			item.InviteCount = inviteCounts[prof.ID]
+		} else if s.userRepo != nil {
+			if u, err := s.userRepo.GetByID(invite.UserID); err == nil && u != nil {
+				item.Account = maskAccount(u.Email, u.DisplayName)
+				item.RegisteredAt = u.CreatedAt
+			}
+		}
+		if item.Account == "" {
+			item.Account = "***"
+		}
+		if item.RegisteredAt.IsZero() {
+			item.RegisteredAt = invite.CreatedAt
+		}
+		return item
+	}
+	for _, n := range nodes {
+		var prof *affiliatedomain.Profile
+		if p, ok := profileByUser[n.invite.UserID]; ok {
+			pp := p
+			prof = &pp
+		}
+		item := buildItem(n.invite, 1, prof)
+		if prof != nil {
+			if st, ok := orderStats[prof.ID]; ok {
 				item.OrderCount = st.OrderCount
 				item.SaleAmount = money.FromDecimal(st.SaleAmount)
 				item.ProfitAmount = money.FromDecimal(st.ProfitAmount)
 			}
-			if st, ok := subStats[p.ID]; ok {
+			if st, ok := subStats[prof.ID]; ok {
 				// 以子代理来源分成记录为准（订单/销售/利润与分成同口径）
 				item.OrderCount = st.OrderCount
 				item.SaleAmount = money.FromDecimal(st.SaleAmount)
@@ -594,23 +660,38 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 				item.ShareAmount = money.FromDecimal(st.ShareAmount)
 			}
 			result.SubAgentCount++
-		} else if s.userRepo != nil {
-			if u, err := s.userRepo.GetByID(n.invite.UserID); err == nil && u != nil {
-				item.Account = maskAccount(u.Email, u.DisplayName)
+			// 第二层账号
+			for _, ci := range childInvitesByParent[prof.ID] {
+				var cprof *affiliatedomain.Profile
+				if cp, ok := childProfileByUser[ci.UserID]; ok {
+					ccp := cp
+					cprof = &ccp
+				}
+				child := buildItem(ci, 2, cprof)
+				child.LinkName = prof.AffiliateCode
+				child.LinkCode = prof.AffiliateCode
+				if ci.Code != "" {
+					child.LinkCode = ci.Code
+				}
+				item.Children = append(item.Children, child)
+				result.ChildCount++
 			}
+			sort.Slice(item.Children, func(i, j int) bool {
+				return item.Children[i].RegisteredAt.Before(item.Children[j].RegisteredAt)
+			})
 		}
 		if n.invite.InviterLinkID != nil {
+			item.LinkID = n.invite.InviterLinkID
 			if l, ok := linkByID[*n.invite.InviterLinkID]; ok {
 				item.LinkName = l.Name
 				item.LinkCode = l.Code
 			}
 		}
 		if item.LinkCode == "" {
+			zero := uint(0)
+			item.LinkID = &zero
 			item.LinkName = "默认链接"
 			item.LinkCode = profile.AffiliateCode
-		}
-		if item.Account == "" {
-			item.Account = "***"
 		}
 		result.Items = append(result.Items, item)
 		result.OrderCount += item.OrderCount
@@ -621,7 +702,7 @@ func (s *Service) GetAgentSubAgents(userID uint) (AgentSubAgents, error) {
 	result.InviteeCount = int64(len(nodes))
 	sort.Slice(result.Items, func(i, j int) bool {
 		if result.Items[i].ShareAmount.Decimal.Equal(result.Items[j].ShareAmount.Decimal) {
-			return result.Items[i].JoinedAt.Before(result.Items[j].JoinedAt)
+			return result.Items[i].RegisteredAt.Before(result.Items[j].RegisteredAt)
 		}
 		return result.Items[i].ShareAmount.Decimal.GreaterThan(result.Items[j].ShareAmount.Decimal)
 	})

@@ -745,7 +745,19 @@
         "inviteCount": "邀請人數",
         "notOpenedSub": "未開通分銷",
         "directSource": "直推",
-        "subSource": "子代理"
+        "subSource": "子代理",
+        "viewRegistrations": "查看註冊帳號",
+        "allLinks": "全部連結",
+        "clearLinkFilter": "清除篩選",
+        "registeredAt": "註冊時間",
+        "ownOrders": "本人訂單",
+        "ownSale": "本人消費",
+        "childCount": "第二層帳號",
+        "childrenOf": "其分享註冊的帳號",
+        "noChildren": "暫無下級註冊帳號",
+        "expandChildren": "展開下級",
+        "collapseChildren": "收起下級",
+        "linkFilter": "當前連結"
       }
     },
     "reseller": {
@@ -1098,7 +1110,9 @@
       "enabled": "API 已啟用。",
       "disabled": "API 已停用。",
       "toggleFailed": "操作失敗，請稍後重試。",
-      "cancel": "取消"
+      "cancel": "取消",
+      "closedTitle": "API 對接暫不開放",
+      "closedDesc": "本站暫不開放 API 申請。如需合作對接，請聯繫客服。"
     }
   },
   "auth": {

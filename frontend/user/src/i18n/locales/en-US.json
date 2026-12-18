@@ -745,7 +745,19 @@
         "inviteCount": "Invited",
         "notOpenedSub": "Not opened",
         "directSource": "Direct",
-        "subSource": "Sub-agent"
+        "subSource": "Sub-agent",
+        "viewRegistrations": "View registrations",
+        "allLinks": "All links",
+        "clearLinkFilter": "Clear filter",
+        "registeredAt": "Registered",
+        "ownOrders": "Own orders",
+        "ownSale": "Own spend",
+        "childCount": "Level-2 accounts",
+        "childrenOf": "Accounts they invited",
+        "noChildren": "No invited accounts yet",
+        "expandChildren": "Expand",
+        "collapseChildren": "Collapse",
+        "linkFilter": "Current link"
       }
     },
     "reseller": {
@@ -1098,7 +1110,9 @@
       "enabled": "API enabled.",
       "disabled": "API disabled.",
       "toggleFailed": "Operation failed, please try again later.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "closedTitle": "API access is not open",
+      "closedDesc": "API applications are currently closed. Contact support for partnership integration."
     }
   },
   "auth": {

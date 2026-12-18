@@ -693,7 +693,19 @@
         "inviteCount": "邀请人数",
         "notOpenedSub": "未开通分销",
         "directSource": "直推",
-        "subSource": "子代理"
+        "subSource": "子代理",
+        "viewRegistrations": "查看注册账号",
+        "allLinks": "全部链接",
+        "clearLinkFilter": "清除筛选",
+        "registeredAt": "注册时间",
+        "ownOrders": "本人订单",
+        "ownSale": "本人消费",
+        "childCount": "第二层账号",
+        "childrenOf": "其分享注册的账号",
+        "noChildren": "暂无下级注册账号",
+        "expandChildren": "展开下级",
+        "collapseChildren": "收起下级",
+        "linkFilter": "当前链接"
       }
     },
     "reseller": {
@@ -1046,7 +1058,9 @@
       "enabled": "API 已启用。",
       "disabled": "API 已禁用。",
       "toggleFailed": "操作失败，请稍后重试。",
-      "cancel": "取消"
+      "cancel": "取消",
+      "closedTitle": "API 对接暂不开放",
+      "closedDesc": "本站暂不开放 API 申请。如需合作对接，请联系客服。"
     }
   },
   "auth": {
