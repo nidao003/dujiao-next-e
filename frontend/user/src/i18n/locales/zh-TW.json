@@ -347,6 +347,7 @@
       "orders": "我的訂單",
       "wallet": "我的錢包",
       "affiliate": "推廣返利",
+      "agent": "大代理中心",
       "reseller": "分銷中心",
       "giftCard": "禮品卡兌換",
       "api": "API 對接"
@@ -644,6 +645,9 @@
       "opening": "開通中...",
       "openSuccess": "推廣返利已開通",
       "affiliateCode": "聯盟ID",
+      "defaultAffiliateCode": "預設聯盟ID（預設連結）",
+      "agentLinksGuide": "管理專屬分享連結",
+      "agentUnavailable": "目前帳號未開通大代理，如需開通請聯繫站點客服。",
       "copyPromotionUrl": "複製推廣連結",
       "copySuccess": "推廣連結已複製",
       "disabledNotice": "你的推廣資格已被停用：不會產生新的佣金，提現也已暫停。如有疑問請聯繫站點客服。",

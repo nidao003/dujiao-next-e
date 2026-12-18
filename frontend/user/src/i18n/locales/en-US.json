@@ -347,6 +347,7 @@
       "orders": "My Orders",
       "wallet": "My Wallet",
       "affiliate": "Affiliate",
+      "agent": "Agent Center",
       "reseller": "Reseller Center",
       "giftCard": "Gift Card",
       "api": "API Integration"
@@ -644,6 +645,9 @@
       "opening": "Opening...",
       "openSuccess": "Affiliate is now enabled",
       "affiliateCode": "Affiliate ID",
+      "defaultAffiliateCode": "Default affiliate ID (default link)",
+      "agentLinksGuide": "Manage exclusive share links",
+      "agentUnavailable": "This account is not an agent yet. Contact support to enable it.",
       "copyPromotionUrl": "Copy URL",
       "copySuccess": "Promotion URL copied",
       "disabledNotice": "Your affiliate access has been disabled: no new commissions will be earned and withdrawals are paused. Please contact support if you have questions.",

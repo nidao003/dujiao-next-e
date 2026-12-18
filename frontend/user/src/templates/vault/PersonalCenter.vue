@@ -211,6 +211,7 @@
           <OrdersPanel v-else-if="currentSection === 'orders'" />
           <WalletPanel v-else-if="currentSection === 'wallet'" />
           <AffiliatePanel v-else-if="currentSection === 'affiliate'" />
+          <AffiliatePanel v-else-if="currentSection === 'agent'" agent-only />
           <div v-else-if="currentSection === 'reseller' && canAccessResellerConsole" class="rounded-xl border bg-card p-[22px]">
             <h2 class="text-lg font-bold">{{ t('resellerConsole.title') }}</h2>
             <p class="mt-2 text-muted-foreground">{{ t('resellerConsole.dashboard.description') }}</p>

@@ -6,7 +6,10 @@
     </Alert>
   </div>
   <div v-else class="space-y-6">
-    <div class="rounded-2xl border bg-card p-7 shadow-sm">
+    <div v-if="agentOnly && !loading && !isAgent" class="rounded-2xl border bg-card p-7 shadow-sm">
+      <PanelHeading :title="t('personalCenter.affiliate.agent.title')" :description="t('personalCenter.affiliate.agentUnavailable')" :icon="Megaphone" />
+    </div>
+    <div v-if="!agentOnly" class="rounded-2xl border bg-card p-7 shadow-sm">
       <PanelHeading :title="t('personalCenter.affiliate.title')" :description="t('personalCenter.affiliate.subtitle')" :icon="Megaphone">
         <template #actions>
           <Badge variant="accent" size="sm">{{ t('personalCenter.tabs.affiliate') }}</Badge>
@@ -27,7 +30,7 @@
         </Alert>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div class="rounded-xl border p-4 md:col-span-2">
-            <div class="text-xs text-muted-foreground">{{ t('personalCenter.affiliate.affiliateCode') }}</div>
+            <div class="text-xs text-muted-foreground">{{ isAgent ? t('personalCenter.affiliate.defaultAffiliateCode') : t('personalCenter.affiliate.affiliateCode') }}</div>
             <div class="mt-2 flex flex-wrap items-center gap-2">
               <span class="rounded-lg border border-border bg-muted/30 px-2 py-1 font-mono text-sm text-foreground">{{ dashboard?.affiliate_code || '-' }}</span>
               <Button type="button" variant="outline" size="sm" @click="copyPromotionUrl">
@@ -35,6 +38,7 @@
               </Button>
             </div>
             <div class="mt-3 text-xs text-muted-foreground break-all">{{ promotionUrl }}</div>
+            <RouterLink v-if="isAgent" to="/me/agent" class="mt-3 inline-flex text-sm font-bold text-primary hover:underline">{{ t('personalCenter.affiliate.agentLinksGuide') }} →</RouterLink>
           </div>
           <div class="rounded-xl border p-4">
             <div class="text-xs text-muted-foreground">{{ t('personalCenter.affiliate.conversionRate') }}</div>
@@ -68,7 +72,7 @@
 
 
     <template v-if="isAgent && agentDashboard">
-      <div class="rounded-2xl border bg-card p-7 shadow-sm">
+      <div id="agent-center" class="rounded-2xl border bg-card p-7 shadow-sm">
         <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.title') }}</h3>
         <p class="mt-1 text-sm text-muted-foreground">{{ t('personalCenter.affiliate.agent.subtitle', { percent: agentDashboard.profit_share_percent }) }}</p>
         <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -85,7 +89,7 @@
         </div>
       </div>
 
-      <div class="rounded-2xl border bg-card p-7 shadow-sm">
+      <div id="agent-links" class="rounded-2xl border bg-card p-7 shadow-sm">
         <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.linksTitle') }}</h3>
         <form class="mt-4 flex flex-wrap gap-3" @submit.prevent="handleCreateLink">
           <Input v-model="newLinkName" type="text" class="h-11 w-full md:w-64" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
@@ -248,7 +252,7 @@
       </form>
     </div>
 
-    <div v-if="dashboard?.opened" class="rounded-2xl border bg-card p-7 shadow-sm">
+    <div v-if="dashboard?.opened && !agentOnly" class="rounded-2xl border bg-card p-7 shadow-sm">
       <div class="mb-4 flex items-center justify-between">
         <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.commissionTitle') }}</h3>
         <Button type="button" variant="outline" size="sm" @click="loadCommissions(commissionsPagination.page)">
@@ -377,6 +381,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import PaginationNav from '../../components/PaginationNav.vue'
 
 const { t } = useI18n()
+const props = withDefaults(defineProps<{ agentOnly?: boolean }>(), { agentOnly: false })
+const agentOnly = computed(() => props.agentOnly)
 const appStore = useAppStore()
 
 const loading = ref(true)

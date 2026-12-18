@@ -6,6 +6,7 @@ const sections = [
   { key: 'overview' },
   { key: 'orders' },
   { key: 'affiliate' },
+  { key: 'agent' },
   { key: 'reseller' },
   { key: 'wallet' },
 ]
@@ -38,4 +39,19 @@ test('non-reseller users never see the reseller console entry', () => {
 test('affiliate availability is the inverse of reseller tenant', () => {
   assert.equal(isAffiliateAvailableOnSite(false), true)
   assert.equal(isAffiliateAvailableOnSite(true), false)
+})
+
+test('agent center entry only for agent accounts', () => {
+  const agent = filterVisiblePersonalSections(sections, {
+    isResellerTenant: false,
+    canAccessResellerConsole: false,
+    isAgent: true,
+  })
+  assert.equal(agent.some((item) => item.key === 'agent'), true)
+  const normal = filterVisiblePersonalSections(sections, {
+    isResellerTenant: false,
+    canAccessResellerConsole: false,
+    isAgent: false,
+  })
+  assert.equal(normal.some((item) => item.key === 'agent'), false)
 })
