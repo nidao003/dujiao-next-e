@@ -69,22 +69,17 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
-// 封面渐变：蜜桃 / 深青 / 蜜桃红 / 杏色 / 深青墨，轮换不撞色
-const covers = [
-  'bg-[linear-gradient(135deg,#dceee4,var(--red))]',
-  'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
-  'bg-[linear-gradient(135deg,#8fd0ae,var(--plum))]',
-  'bg-[linear-gradient(135deg,#d7dee2,var(--gold))]',
-  'bg-[linear-gradient(135deg,#33514f,var(--teal-strong))]',
-]
-const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
+// 封面浅白底与商品图同色，contain 不露渐变竖条
+const coverClass = computed(() => 'bg-[#fafaf7]')
 
 const title = computed(() => getLocalizedText(props.product?.title))
 const soldOut = computed(() => isSoldOut(props.product))
 const exclusivePrice = computed(() => getCardExclusivePrice(props.product))
 const firstTag = computed(() => {
-  const tag = (props.product?.tags || [])[0]
-  return typeof tag === 'string' && tag.trim() ? tag.trim() : ''
+  const tags = Array.isArray(props.product?.tags) ? props.product.tags : []
+  const label = getFulfillmentTypeLabel(props.product?.fulfillment_type)
+  const tag = tags.find((x: any) => typeof x === 'string' && x.trim() && x.trim() !== label && !['自动交付','自動交付','人工交付','Auto delivery','Manual delivery'].includes(x.trim()))
+  return typeof tag === 'string' ? tag.trim() : ''
 })
 
 const imageErrored = ref(false)
