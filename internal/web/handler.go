@@ -14,7 +14,10 @@ import (
 )
 
 // 保留路径，不能与 admin path 冲突或互为前缀。
-var reservedPaths = []string{"/api", "/uploads", "/health"}
+// "/assets" 是 Vite 带 hash 的构建产物目录：部署后旧页面引用的 chunk 已不存在时
+// 必须返回真 404，不能回落 index.html（200 HTML 会让动态 import 静默失败，
+// 表现为点击导航毫无反应）。前端据此识别 chunk 失效并自动刷新到新版。
+var reservedPaths = []string{"/api", "/uploads", "/health", "/assets"}
 
 // isReservedPath 报告请求路径是否落在后端保留前缀之下。
 func isReservedPath(p string) bool {
@@ -48,7 +51,7 @@ var adminPathSegment = regexp.MustCompile(`^[A-Za-z0-9._~@-]+$`)
 //   - 不能为 "/"（会与 user SPA 兜底冲突）
 //   - 不能以 "/" 结尾
 //   - 每一段只能由字母、数字、'-'、'_' 组成（不允许 Gin 的 ':'、'*' 等路由元字符）
-//   - 不能等于、不能是、也不能拥有 "/api"、"/uploads"、"/health" 任一作为前缀
+//   - 不能等于、不能是、也不能拥有 "/api"、"/uploads"、"/health"、"/assets" 任一作为前缀
 func ValidateAdminPath(p string) error {
 	if !strings.HasPrefix(p, "/") {
 		return fmt.Errorf("web.admin_path must start with '/', got %q", p)
@@ -151,6 +154,10 @@ func RegisterAdmin(r *gin.Engine, prefix string, fsys fs.FS) error {
 			serveAsset(c, fileServer, fp)
 			return
 		}
+		if strings.HasPrefix(fp, "assets/") {
+			c.String(http.StatusNotFound, "404 page not found")
+			return
+		}
 		serveIndex(c, cached)
 	})
 	return nil
@@ -176,14 +183,6 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 	fileServer := http.FileServer(http.FS(fsys))
 
 	r.NoRoute(func(c *gin.Context) {
-		// 后端保留前缀下的未命中请求必须保持 404，不能被 SPA 兜底成 200 HTML：
-		// 否则调用了不存在的接口的客户端会拿到 index.html 当响应体去解析 JSON。
-		// 这也让单二进制部署与「nginx 反代 + 独立前端」的分离部署行为保持一致。
-		if isReservedPath(c.Request.URL.Path) {
-			c.String(http.StatusNotFound, "404 page not found")
-			return
-		}
-
 		fp := strings.TrimPrefix(c.Request.URL.Path, "/")
 		if fp == "" || fp == "index.html" {
 			serveIndex(c, indexCached)
@@ -191,6 +190,14 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 		}
 		if hasFile(fsys, fp) {
 			serveAsset(c, fileServer, fp)
+			return
+		}
+		// 后端保留前缀下的未命中请求必须保持 404，不能被 SPA 兜底成 200 HTML：
+		// 否则调用了不存在的接口的客户端会拿到 index.html 当响应体去解析 JSON，
+		// 部署后失效的旧 chunk 也会静默失败。真实文件已在上面优先命中，
+		// 这里只拦未命中的保留路径。
+		if isReservedPath(c.Request.URL.Path) {
+			c.String(http.StatusNotFound, "404 page not found")
 			return
 		}
 		serveIndex(c, indexCached)

@@ -33,6 +33,7 @@ func TestValidateAdminPath(t *testing.T) {
 		{"reserved uploads", "/uploads", true, "reserved"},
 		{"reserved uploads prefix", "/uploads/x", true, "reserved"},
 		{"reserved health", "/health", true, "reserved"},
+		{"reserved assets", "/assets", true, "reserved"},
 
 		{"valid nested", "/ops/console", false, ""},
 		{"valid underscores", "/dj_mgmt_7x9k2", false, ""},
@@ -292,6 +293,7 @@ func TestRegisterUser_ReservedPathsStay404(t *testing.T) {
 		"/api/v1/nonexistent",
 		"/uploads/missing.png",
 		"/health/subpath",
+		"/assets/PersonalCenter-OLDHASH.js",
 	} {
 		t.Run(p, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, p, nil)
