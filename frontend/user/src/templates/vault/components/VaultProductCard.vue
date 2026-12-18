@@ -7,8 +7,8 @@
     :class="[lead && 'col-span-2 max-md:flex-row md:row-span-2 md:p-2', soldOut && 'opacity-60']"
   >
     <span
-      class="relative grid shrink-0 place-items-center overflow-hidden rounded-[20px] will-change-transform after:absolute after:inset-0 after:bg-[radial-gradient(130%_80%_at_78%_14%,rgba(255,255,255,0.26),transparent_56%)]"
-      :class="[coverClass, lead ? 'max-md:aspect-square max-md:w-[42%] md:min-h-32 md:flex-1' : 'aspect-[16/10]']"
+      class="relative grid shrink-0 place-items-center overflow-hidden rounded-[20px] will-change-transform after:absolute after:inset-0 "
+      :class="[coverClass, lead ? 'max-md:aspect-square max-md:w-[42%] md:min-h-32 md:flex-1' : 'aspect-[4/3]']"
     >
       <img v-if="coverImage" :src="coverImage" :alt="title" loading="lazy" class="absolute inset-0 h-full w-full object-contain" @error="imageErrored = true" />
       <Package v-else class="relative z-[1] text-white" :class="lead ? 'h-20 w-20' : 'h-12 w-12'" />
@@ -93,23 +93,18 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
-// 封面渐变：蜜桃 / 深青 / 蜜桃红 / 杏色 / 深青墨，轮换不撞色
-const covers = [
-  'bg-[linear-gradient(135deg,#dceee4,var(--red))]',
-  'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
-  'bg-[linear-gradient(135deg,#8fd0ae,var(--plum))]',
-  'bg-[linear-gradient(135deg,#d7dee2,var(--gold))]',
-  'bg-[linear-gradient(135deg,#33514f,var(--teal-strong))]',
-]
-const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
+// 封面浅白底与商品图同色，contain 不露渐变竖条
+const coverClass = computed(() => 'bg-[#fafaf7]')
 
 const title = computed(() => getLocalizedText(props.product?.title))
 const description = computed(() => getLocalizedText(props.product?.description))
 const soldOut = computed(() => isSoldOut(props.product))
 const exclusivePrice = computed(() => getCardExclusivePrice(props.product))
 const firstTag = computed(() => {
-  const tag = (props.product?.tags || [])[0]
-  return typeof tag === 'string' && tag.trim() ? tag.trim() : ''
+  const tags = Array.isArray(props.product?.tags) ? props.product.tags : []
+  const label = getFulfillmentTypeLabel(props.product?.fulfillment_type)
+  const tag = tags.find((x: any) => typeof x === 'string' && x.trim() && x.trim() !== label && !['自动交付','自動交付','人工交付','Auto delivery','Manual delivery'].includes(x.trim()))
+  return typeof tag === 'string' ? tag.trim() : ''
 })
 
 const imageErrored = ref(false)
