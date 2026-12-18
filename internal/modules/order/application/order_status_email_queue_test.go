@@ -39,7 +39,7 @@ func TestEnqueueOrderStatusEmailTaskIfEligibleSkipTelegramPlaceholder(t *testing
 		nil,
 		config.EmailConfig{},
 		101,
-		"paid",
+		"delivered",
 	)
 	if err != nil {
 		t.Fatalf("enqueue helper returned error: %v", err)
@@ -64,7 +64,7 @@ func TestEnqueueOrderStatusEmailTaskIfEligibleSkipEmptyReceiver(t *testing.T) {
 		nil,
 		config.EmailConfig{},
 		102,
-		"paid",
+		"delivered",
 	)
 	if err != nil {
 		t.Fatalf("enqueue helper returned error: %v", err)
@@ -89,7 +89,7 @@ func TestEnqueueOrderStatusEmailTaskIfEligibleEnqueueNormalReceiver(t *testing.T
 		nil,
 		config.EmailConfig{},
 		103,
-		"paid",
+		"delivered",
 	)
 	if err != nil {
 		t.Fatalf("enqueue helper returned error: %v", err)
@@ -114,7 +114,7 @@ func TestEnqueueOrderStatusEmailTaskIfEligibleFallbackWhenLookupFailed(t *testin
 		nil,
 		config.EmailConfig{},
 		104,
-		"paid",
+		"delivered",
 	)
 	if err != nil {
 		t.Fatalf("enqueue helper returned error: %v", err)
@@ -144,7 +144,7 @@ func TestEnqueueOrderStatusEmailTaskIfEligibleSkipWhenSMTPDisabled(t *testing.T)
 		settingsapp.NewService(repo),
 		config.EmailConfig{Enabled: true},
 		105,
-		"paid",
+		"delivered",
 	)
 	if err != nil {
 		t.Fatalf("enqueue helper returned error: %v", err)

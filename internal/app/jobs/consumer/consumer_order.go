@@ -49,6 +49,11 @@ func (c *Consumer) handleOrderStatusEmail(ctx context.Context, task *asynq.Task)
 		logger.Debugw("worker_order_status_email_skip_canceled", "order_id", payload.OrderID)
 		return nil
 	}
+	// 邮件白名单(2026-12-19): 已付款等非交付/退款状态不发。
+	if payloadStatus != "" && !constants.OrderStatusEmailAllowed(payloadStatus) {
+		logger.Debugw("worker_order_status_email_skip_not_whitelisted", "order_id", payload.OrderID, "status", payloadStatus)
+		return nil
+	}
 	// 消费侧二次校验开关：避免 SMTP/订单通知关闭后，旧任务（含 retry/scheduled 中的任务）继续触发发送。
 	if c.SettingService != nil && c.Config != nil {
 		smtpSetting, smtpErr := c.SettingService.GetSMTPSetting(c.Config.Email)
@@ -86,6 +91,14 @@ func (c *Consumer) handleOrderStatusEmail(ctx context.Context, task *asynq.Task)
 		logger.Debugw("worker_order_status_email_skip_canceled",
 			"order_id", order.ID,
 			"order_no", order.OrderNo,
+		)
+		return nil
+	}
+	if !constants.OrderStatusEmailAllowed(status) {
+		logger.Debugw("worker_order_status_email_skip_not_whitelisted",
+			"order_id", order.ID,
+			"order_no", order.OrderNo,
+			"status", status,
 		)
 		return nil
 	}
