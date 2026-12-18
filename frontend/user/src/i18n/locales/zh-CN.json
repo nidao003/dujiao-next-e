@@ -74,7 +74,10 @@
       "faq": "常见问题",
       "payAlipay": "支付宝",
       "payWechat": "微信"
-    }
+    },
+    "trustRedeem": "站内兑换 · 无需交密码",
+    "redeemNow": "去兑换",
+    "smsNow": "接码服务"
   },
   "atelier": {
     "trustAuto": "7×24h 自动化秒级交付",

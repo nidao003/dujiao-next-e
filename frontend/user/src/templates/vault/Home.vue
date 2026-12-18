@@ -3,6 +3,19 @@
     <!-- 站长配置的横幅轮播（两种模式共用，顶部展示） -->
     <VaultBannerHero />
 
+    <!-- 信任条：交付/兑换/规则一眼可见，兑换与接码直达 -->
+    <section class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-4 py-3 text-[13px] font-semibold text-muted-foreground">
+        <span class="inline-flex items-center gap-1.5"><Zap class="h-4 w-4 text-primary" />{{ t('vault.hero.trustFast') }}</span>
+        <span class="inline-flex items-center gap-1.5"><ShieldCheck class="h-4 w-4 text-primary" />{{ t('vault.trustRedeem') }}</span>
+        <span class="inline-flex items-center gap-1.5"><Lock class="h-4 w-4 text-primary" />{{ t('vault.hero.trustSecure') }}</span>
+        <span class="ml-auto flex items-center gap-2">
+          <a href="/redeem" class="rounded-full bg-primary px-3.5 py-1.5 font-bold text-white transition hover:bg-primary/90">{{ t('vault.redeemNow') }}</a>
+          <a href="/sms" class="rounded-full border px-3.5 py-1.5 font-bold text-foreground transition hover:border-primary hover:text-primary">{{ t('vault.smsNow') }}</a>
+        </span>
+      </div>
+    </section>
+
     <!-- ==================== 列表模式 ==================== -->
     <template v-if="isListMode">
       <section class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
@@ -86,19 +99,21 @@
           <h2 class="text-[28px] font-extrabold">{{ t('vault.categoriesTitle') }}</h2>
           <Button as-child variant="ghost" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('vault.allCategories') }} <ChevronRight /></RouterLink></Button>
         </div>
-        <div class="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <RouterLink
-            v-for="(cat, idx) in topCategories"
+            v-for="cat in topCategories"
             :key="cat.id"
-            class="relative flex min-h-[116px] flex-col justify-between gap-2.5 overflow-hidden rounded-lg p-[18px] transition hover:-translate-y-[3px] hover:shadow-[var(--shadow)]"
-            :class="catColor(idx)"
+            class="group flex min-h-[104px] flex-col justify-between gap-3 rounded-xl border bg-card p-4 transition hover:-translate-y-[3px] hover:border-primary/50 hover:shadow-[var(--shadow)]"
             :to="`/categories/${cat.slug}`"
           >
-            <span class="grid h-10 w-10 place-items-center rounded-xl bg-white/20">
-              <img v-if="cat.icon" :src="getImageUrl(cat.icon)" :alt="catName(cat)" loading="lazy" class="h-6 w-6 object-contain" />
-              <Tag v-else class="h-[22px] w-[22px]" />
+            <span class="grid h-11 w-11 place-items-center overflow-hidden rounded-xl border bg-white">
+              <img v-if="cat.icon" :src="getImageUrl(cat.icon)" :alt="catName(cat)" loading="lazy" class="h-full w-full object-cover" />
+              <Tag v-else class="h-[22px] w-[22px] text-primary" />
             </span>
-            <div class="min-w-0"><div class="line-clamp-2 break-words font-bold">{{ catName(cat) }}</div></div>
+            <div class="flex min-w-0 items-center justify-between gap-2">
+              <span class="truncate font-bold text-foreground">{{ catName(cat) }}</span>
+              <ChevronRight class="h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
+            </div>
           </RouterLink>
         </div>
       </section>
@@ -110,10 +125,10 @@
           <Button as-child variant="outline" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('home.featured.viewAll') }}</RouterLink></Button>
         </div>
 
-        <div v-if="productsLoading" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(228px,1fr))]">
+        <div v-if="productsLoading" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <div v-for="i in 10" :key="i" class="h-[280px] rounded-lg border bg-card"></div>
         </div>
-        <div v-else-if="products.length" class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(228px,1fr))]">
+        <div v-else-if="products.length" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <VaultProductCard
             v-for="(product, idx) in products"
             :key="product.id"
@@ -133,7 +148,7 @@
         <div class="mb-[22px] flex flex-wrap items-end justify-between gap-4">
           <h2 class="text-[28px] font-extrabold">{{ t('home.latest.title') }}</h2>
         </div>
-        <div class="grid gap-4 grid-cols-[repeat(auto-fill,minmax(228px,1fr))]">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <RouterLink
             v-for="post in posts"
             :key="post.id"
@@ -169,7 +184,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, PackageOpen, Search, SearchX, Tag, X } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Lock, PackageOpen, Search, SearchX, ShieldCheck, Tag, X, Zap } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { categoryAPI, postAPI, productAPI } from '../../api'
 import { buildCategoryGroups, type PublicCategory } from '../../utils/category'
@@ -245,14 +260,6 @@ const productsLoading = ref(true)
 const posts = ref<any[]>([])
 const topCategories = ref<PublicCategory[]>([])
 
-const catColors = [
-  'bg-[color:var(--red)] text-white',
-  'bg-[color:var(--teal)] text-white',
-  'bg-[color:var(--plum)] text-white',
-  'bg-[color:var(--gold)] text-[color:var(--on-gold)]',
-  'bg-[color:var(--ink)] text-[color:var(--bg)]',
-]
-const catColor = (idx: number) => catColors[idx % catColors.length]
 const catName = (cat: PublicCategory) => getLocalizedText(cat.name) || cat.slug || ''
 
 const navBuiltin = computed(() => (appStore.config?.nav_config as { builtin?: Record<string, boolean> } | undefined)?.builtin)

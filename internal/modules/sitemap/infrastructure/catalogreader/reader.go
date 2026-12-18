@@ -30,7 +30,7 @@ func (r *Reader) ListActiveCategories() ([]contract.Category, error) {
 	}
 	result := make([]contract.Category, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, contract.Category{Slug: row.Slug, CreatedAt: row.CreatedAt})
+		result = append(result, contract.Category{Slug: row.Slug, Name: localized(row.NameJSON), CreatedAt: row.CreatedAt})
 	}
 	return result, nil
 }
@@ -47,7 +47,17 @@ func (r *Reader) ListActiveProducts(limit int) ([]contract.Product, error) {
 	}
 	result := make([]contract.Product, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, contract.Product{Slug: row.Slug, UpdatedAt: row.UpdatedAt})
+		result = append(result, contract.Product{Slug: row.Slug, Title: localized(row.TitleJSON), PriceAmount: row.PriceAmount.StringFixed(2), UpdatedAt: row.UpdatedAt})
 	}
 	return result, nil
+}
+
+// localized 取多语言字段的简体中文，缺失时回落英文/繁体。
+func localized(m map[string]interface{}) string {
+	for _, lang := range []string{"zh-CN", "en-US", "zh-TW"} {
+		if v, ok := m[lang].(string); ok && v != "" {
+			return v
+		}
+	}
+	return ""
 }

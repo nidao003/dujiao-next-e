@@ -22,6 +22,11 @@ func (f *fakeGenerator) Generate(_ context.Context, baseURL string) (string, err
 	return f.xml, f.err
 }
 
+func (f *fakeGenerator) GenerateLLMs(_ context.Context, baseURL, _ string) (string, error) {
+	f.base = baseURL
+	return "# llms", nil
+}
+
 func (f *fakeGenerator) GenerateRobots(baseURL string) string {
 	f.base = baseURL
 	return f.robots
@@ -31,6 +36,8 @@ type fakeBrand struct {
 	url string
 	err error
 }
+
+func (f fakeBrand) GetSiteName() (string, error) { return "Demo", nil }
 
 func (f fakeBrand) GetSiteURL() (string, error) {
 	return f.url, f.err

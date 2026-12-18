@@ -72,6 +72,7 @@ func (s *Service) GenerateRobots(baseURL string) string {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	var b strings.Builder
 	b.WriteString("User-agent: *\n")
+	b.WriteString("Content-Signal: ai-train=no, search=yes, ai-input=yes\n")
 	// 前台是 CSR，爬虫渲染时要能请求公开接口，否则商品页会被判为 Soft 404
 	b.WriteString("Allow: /api/v1/public/\n")
 	b.WriteString("Disallow: /api/\n")
@@ -89,6 +90,9 @@ func (s *Service) GenerateRobots(baseURL string) string {
 		b.WriteString("Sitemap: ")
 		b.WriteString(baseURL)
 		b.WriteString("/sitemap.xml\n")
+		b.WriteString("# llms.txt: ")
+		b.WriteString(baseURL)
+		b.WriteString("/llms.txt\n")
 	}
 	return b.String()
 }
@@ -204,4 +208,44 @@ func renderSitemapXML(entries []domain.URL) (string, error) {
 		return "", err
 	}
 	return xml.Header + string(body) + "\n", nil
+}
+
+// GenerateLLMs 生成 llms.txt：站点简介与在售商品机器可读目录，价格实时取自商品表。
+func (s *Service) GenerateLLMs(ctx context.Context, baseURL, siteName string) (string, error) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if baseURL == "" {
+		return "", fmt.Errorf("sitemap: empty base url")
+	}
+	if strings.TrimSpace(siteName) == "" {
+		siteName = baseURL
+	}
+	categories, err := s.catalog.ListActiveCategories()
+	if err != nil {
+		return "", fmt.Errorf("sitemap: list categories: %w", err)
+	}
+	products, err := s.catalog.ListActiveProducts(sitemapMaxFetch)
+	if err != nil {
+		return "", fmt.Errorf("sitemap: list products: %w", err)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", siteName)
+	fmt.Fprintf(&b, "> AI 订阅与数字服务自动交付站：付款后自动交付，站内兑换，规则透明。价格与库存以商品页实时显示为准。\n\n")
+	b.WriteString("## 分类\n\n")
+	for _, cat := range categories {
+		name := cat.Name
+		if name == "" {
+			name = cat.Slug
+		}
+		fmt.Fprintf(&b, "- [%s](%s/categories/%s)\n", name, baseURL, url.PathEscape(cat.Slug))
+	}
+	b.WriteString("\n## 在售商品\n\n")
+	for _, prod := range products {
+		title := prod.Title
+		if title == "" {
+			title = prod.Slug
+		}
+		fmt.Fprintf(&b, "- [%s](%s/products/%s)：¥%s\n", title, baseURL, url.PathEscape(prod.Slug), prod.PriceAmount)
+	}
+	fmt.Fprintf(&b, "\n## 入口\n\n- [全部商品](%s/products)\n- [站内兑换](%s/redeem)\n- [接码服务](%s/sms)\n- [公告](%s/notice)\n", baseURL, baseURL, baseURL, baseURL)
+	return b.String(), nil
 }

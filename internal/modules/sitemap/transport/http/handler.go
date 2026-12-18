@@ -13,11 +13,13 @@ import (
 type Generator interface {
 	Generate(ctx context.Context, baseURL string) (string, error)
 	GenerateRobots(baseURL string) string
+	GenerateLLMs(ctx context.Context, baseURL, siteName string) (string, error)
 }
 
 // SiteBrandReader 提供后台配置的站点品牌 URL。
 type SiteBrandReader interface {
 	GetSiteURL() (string, error)
+	GetSiteName() (string, error)
 }
 
 // Handler 处理 SEO 静态资源请求。
@@ -84,4 +86,25 @@ func (h *Handler) resolveBaseURL(c *gin.Context) string {
 		host = forwardedHost
 	}
 	return scheme + "://" + host
+}
+
+// GetLLMs GET /llms.txt
+func (h *Handler) GetLLMs(c *gin.Context) {
+	if h == nil || h.sitemap == nil {
+		c.String(503, "llms service unavailable")
+		return
+	}
+	baseURL := h.resolveBaseURL(c)
+	siteName := ""
+	if h.brand != nil {
+		siteName, _ = h.brand.GetSiteName()
+	}
+	body, err := h.sitemap.GenerateLLMs(c.Request.Context(), baseURL, siteName)
+	if err != nil {
+		logger.Errorw("llms_generate_failed", "error", err)
+		c.String(500, "internal error")
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=300")
+	c.Data(200, "text/plain; charset=utf-8", []byte(body))
 }

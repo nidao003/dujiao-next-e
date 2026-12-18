@@ -1,5 +1,5 @@
 <template>
-  <aside class="min-w-0 lg:sticky lg:top-[88px]">
+  <aside class="sticky top-[64px] z-20 min-w-0 lg:top-[88px]">
     <div class="rounded-xl border bg-card p-2.5 sm:p-4">
       <div class="mb-3 hidden items-center gap-2 px-1 lg:flex">
         <span class="h-4 w-1 flex-none rounded-full bg-primary"></span>

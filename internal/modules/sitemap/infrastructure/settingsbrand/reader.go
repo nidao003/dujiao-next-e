@@ -23,3 +23,15 @@ func (r Reader) GetSiteURL() (string, error) {
 	}
 	return brand.SiteURL, nil
 }
+
+// GetSiteName 返回配置的站点名称。
+func (r Reader) GetSiteName() (string, error) {
+	if r.settings == nil {
+		return "", nil
+	}
+	brand, err := r.settings.GetSiteBrand()
+	if err != nil {
+		return "", err
+	}
+	return brand.SiteName, nil
+}
