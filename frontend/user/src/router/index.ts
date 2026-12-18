@@ -6,6 +6,7 @@ import { captureAffiliateFromRoute } from '../utils/affiliate'
 import { templateView } from '../templates/registry'
 import { GOOGLE_REDIRECT_FRONTEND_CALLBACK_PATH } from '../utils/googleRedirect'
 import { waitForListScrollSignal } from '../utils/listScrollSignal'
+import { isChunkLoadError, reloadForStaleChunk } from '../utils/chunkReload'
 
 type RouteComponentLoader = () => Promise<unknown>
 
@@ -366,6 +367,14 @@ router.beforeEach(async (to, _from, next) => {
     }
     else {
         next()
+    }
+})
+
+// 部署后旧页面点懒加载路由（个人中心等）会因 chunk 已失效静默无反应：
+// 识别后整页刷新到目标地址加载新版，避免用户卡在点不动的状态。
+router.onError((err, to) => {
+    if (isChunkLoadError(err)) {
+        reloadForStaleChunk(to?.fullPath)
     }
 })
 

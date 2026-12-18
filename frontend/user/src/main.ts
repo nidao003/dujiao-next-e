@@ -7,9 +7,16 @@ import router, { warmupCommonRoutes } from './router'
 import i18n, { detectLocale, setI18nLocale, warmupLocaleMessages } from './i18n'
 import { useTelegramMiniAppStore } from './stores/telegramMiniApp'
 import { initTemplateOverride } from './templates/registry'
+import { reloadForStaleChunk } from './utils/chunkReload'
 
 // 预览用：?template=vault 持久化激活模板（站长正式切换走站点配置）
 initTemplateOverride()
+
+// Vite 预加载 chunk 失效（部署后旧页面）时整页刷新加载新版，防点击无反应
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault()
+  reloadForStaleChunk()
+})
 
 const brandLog = (globalThis as any).console?.log?.bind(console)
 brandLog?.(
