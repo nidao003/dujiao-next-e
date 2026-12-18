@@ -54,14 +54,14 @@
   },
   "vault": {
     "hero": {
-      "badge": "即时发货 · 数字商品",
+      "badge": "开发者与团队 · 自动交付",
       "titleLead": "买卡密、充值、会员，",
       "titleHl": "秒到账。",
       "lede": "游戏点卡、流媒体会员、软件授权、礼品卡、AI 工具 —— 付款后自动发货，凭证立即送达。",
       "searchButton": "搜索",
       "hot": "热门：",
-      "trustFast": "极速自动发货",
-      "trustSecure": "加密结算 · 凭证仅你可见",
+      "trustFast": "付款后自动交付",
+      "trustSecure": "支付宝 / USDT / PayPal",
       "trustRefund": "问题订单及时处理"
     },
     "categoriesTitle": "按分类逛",
@@ -75,9 +75,21 @@
       "payAlipay": "支付宝",
       "payWechat": "微信"
     },
-    "trustRedeem": "站内兑换 · 无需交密码",
+    "trustRedeem": "站内兑换 · 不交密码",
     "redeemNow": "去兑换",
-    "smsNow": "接码服务"
+    "smsNow": "接码服务",
+    "categoryDesc": {
+      "chatgpt": "Plus · Pro · Codex",
+      "claude": "Pro · Max 官方充值",
+      "gemini": "Pro · Ultra",
+      "grok": "Plus · Premium · Super",
+      "sms": "多国号码 · 即时收码",
+      "default": "查看全部商品"
+    },
+    "featuredDesc": "价格、库存、交付方式都写在卡面上。点开先看规格和质保，再下单。",
+    "detailCheckTitle": "下单前核对 30 秒",
+    "detailCheckAccount": "① 账号状态符合商品页要求",
+    "detailCheckCdk": "② CDK 交付后不能作废，未兑换不退款"
   },
   "atelier": {
     "trustAuto": "7×24h 自动化秒级交付",
@@ -1313,7 +1325,6 @@
     "submitting": "处理中...",
     "orderNotFound": "订单不存在或无法加载",
     "createFailed": "支付创建失败",
-
     "checkoutPaymentFailed": "所选支付方式发起失败，已为你保留该选择，可确认重试或更换支付方式",
     "captureFailed": "支付确认失败，请点击刷新后重试",
     "redirecting": "支付完成，正在跳转订单详情...",

@@ -54,14 +54,14 @@
   },
   "vault": {
     "hero": {
-      "badge": "即時發貨 · 數位商品",
+      "badge": "開發者與團隊 · 自動交付",
       "titleLead": "買卡密、儲值、會員，",
       "titleHl": "秒到帳。",
       "lede": "遊戲點卡、串流會員、軟體授權、禮品卡、AI 工具 —— 付款後自動發貨，憑證立即送達。",
       "searchButton": "搜尋",
       "hot": "熱門：",
-      "trustFast": "極速自動發貨",
-      "trustSecure": "加密結算 · 憑證僅你可見",
+      "trustFast": "付款後自動交付",
+      "trustSecure": "支付寶 / USDT / PayPal",
       "trustRefund": "問題訂單及時處理"
     },
     "categoriesTitle": "依分類逛",
@@ -75,9 +75,21 @@
       "payAlipay": "支付寶",
       "payWechat": "微信"
     },
-    "trustRedeem": "站內兌換 · 無需交密碼",
+    "trustRedeem": "站內兌換 · 不交密碼",
     "redeemNow": "去兌換",
-    "smsNow": "接碼服務"
+    "smsNow": "接碼服務",
+    "categoryDesc": {
+      "chatgpt": "Plus · Pro · Codex",
+      "claude": "Pro · Max 官方儲值",
+      "gemini": "Pro · Ultra",
+      "grok": "Plus · Premium · Super",
+      "sms": "多國號碼 · 即時收碼",
+      "default": "查看全部商品"
+    },
+    "featuredDesc": "價格、庫存、交付方式都寫在卡面上。點開先看規格和質保，再下單。",
+    "detailCheckTitle": "下單前核對 30 秒",
+    "detailCheckAccount": "① 帳號狀態符合商品頁要求",
+    "detailCheckCdk": "② CDK 交付後不能作廢，未兌換不退款"
   },
   "atelier": {
     "trustAuto": "7×24h 自動化秒級交付",
@@ -1365,7 +1377,6 @@
     "submitting": "處理中...",
     "orderNotFound": "訂單不存在或無法載入",
     "createFailed": "支付建立失敗",
-
     "checkoutPaymentFailed": "所選支付方式發起失敗，已為你保留該選擇，可確認重試或更換支付方式",
     "captureFailed": "支付確認失敗，請點擊重新整理後再試",
     "redirecting": "支付完成，正在跳轉訂單詳情...",

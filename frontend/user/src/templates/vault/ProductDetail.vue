@@ -196,8 +196,13 @@
         <div class="mb-[22px] mt-3 flex gap-[26px] border-b-2">
           <span class="-mb-0.5 border-b-[3px] border-primary py-3.5 text-base font-bold text-foreground">{{ t('productDetail.details') }}</span>
         </div>
-        <div class="prose max-w-none dark:prose-invert prose-a:text-primary prose-img:rounded-md">
-          <p v-if="getLocalizedText(product.description)">{{ getLocalizedText(product.description) }}</p>
+        <div class="mb-5 grid gap-2 rounded-xl border bg-card p-4 text-sm sm:grid-cols-3">
+          <span class="font-bold text-foreground">{{ t('vault.detailCheckTitle') }}</span>
+          <span class="text-muted-foreground">{{ t('vault.detailCheckAccount') }}</span>
+          <span class="text-muted-foreground">{{ t('vault.detailCheckCdk') }}</span>
+        </div>
+        <div class="prose max-w-none dark:prose-invert prose-a:text-primary prose-img:rounded-md prose-h3:mt-7 prose-h3:text-lg prose-li:my-1">
+          <p v-if="getLocalizedText(product.description)" class="whitespace-pre-line">{{ getLocalizedText(product.description) }}</p>
           <div v-if="product.content" v-html="processHtmlForDisplay(getLocalizedText(product.content))"></div>
         </div>
       </section>

@@ -54,14 +54,14 @@
   },
   "vault": {
     "hero": {
-      "badge": "Instant delivery · Digital goods",
+      "badge": "For developers & teams · Auto delivery",
       "titleLead": "Top-ups, keys, memberships — ",
       "titleHl": "delivered in seconds.",
       "lede": "Game cards, streaming memberships, software licenses, gift cards and AI tools — auto-delivered the moment you pay.",
       "searchButton": "Search",
       "hot": "Popular:",
-      "trustFast": "Lightning-fast auto delivery",
-      "trustSecure": "Encrypted checkout · vouchers stay private",
+      "trustFast": "Auto-delivered after payment",
+      "trustSecure": "Alipay / USDT / PayPal",
       "trustRefund": "Issues handled promptly"
     },
     "categoriesTitle": "Browse by category",
@@ -75,9 +75,21 @@
       "payAlipay": "Alipay",
       "payWechat": "WeChat"
     },
-    "trustRedeem": "In-site redemption · no password needed",
+    "trustRedeem": "In-site redemption · no password",
     "redeemNow": "Redeem now",
-    "smsNow": "SMS numbers"
+    "smsNow": "SMS numbers",
+    "categoryDesc": {
+      "chatgpt": "Plus · Pro · Codex",
+      "claude": "Pro · Max top-ups",
+      "gemini": "Pro · Ultra",
+      "grok": "Plus · Premium · Super",
+      "sms": "Global numbers · instant codes",
+      "default": "Browse products"
+    },
+    "featuredDesc": "Price, stock and delivery type are on each card. Open one to check specs and warranty before ordering.",
+    "detailCheckTitle": "30-second check before ordering",
+    "detailCheckAccount": "1. Your account meets the product requirements",
+    "detailCheckCdk": "2. Delivered CDKs cannot be voided; unused CDKs are not refundable"
   },
   "atelier": {
     "trustAuto": "24/7 automated instant delivery",
@@ -1365,7 +1377,6 @@
     "submitting": "Processing...",
     "orderNotFound": "Order not found or failed to load",
     "createFailed": "Failed to create payment",
-
     "checkoutPaymentFailed": "The selected payment method failed to start. It stays selected so you can retry or switch methods.",
     "captureFailed": "Failed to confirm payment, please refresh and retry",
     "redirecting": "Payment confirmed, redirecting to order detail...",
