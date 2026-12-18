@@ -9,15 +9,16 @@
 @import '@fontsource/nunito-sans/latin-700.css';
 
 /* =========================================================================
-   D&J Studio — vault 模板设计令牌（"数字礼券店" v2）
-   方向: Vibrant & Block-based · 靛蓝 + 金 + 宝石青 · 圆体 Rubik
+   vault 模板设计令牌（"订订猫"亲民风）
+   方向: 石榴红主色 + 奶油底 + 深青辅色 · 大圆角 · 圆体 Rubik
+         旧令牌名（--red/--gold/--teal/--plum）保留只换值，避免大改引用。
    作用域: 全部选择器限定在 .vault-scope / body.vault-tokens 下，不影响 classic 模板。
            暗色跟随全局 .dark（document.documentElement）。
 
    为什么令牌要额外挂一份到 body.vault-tokens:
            Toast / ConfirmDialog / 公告弹窗 / reka-ui 的 SelectContent 等浮层都
            Teleport 到 <body>，落在 .vault-scope 之外。只写 .vault-scope 的话这些
-           浮层会退回 classic 的 --ui-* 调色板（蓝 #0071e3），与 vault 的靛蓝页面
+           浮层会退回 classic 的 --ui-* 调色板（蓝 #0071e3），与 vault 的石榴红页面
            撞色。body 上的 class 由 VaultLayout 挂载时打上、卸载时摘掉。
            注意：只有「令牌」双挂，背景/flex 布局那几条仍只作用于 .vault-scope，
            否则会改掉 body 自身的布局。
@@ -35,46 +36,49 @@
 body.vault-tokens {
   --font-head: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --bg: #f6f6fb;
-  --bg-warm: #edecf6;
-  --surface: #ffffff;
-  --surface-2: #eef0f8;
-  --ink: #1c1b2e;
-  --ink-2: #565574;
-  --ink-3: #8584a0;
-  --border: #e6e5f1;
-  --border-strong: #d2d1e4;
+  /* 奶油底 + 暖墨字 */
+  --bg: #fff9f0;
+  --bg-warm: #fdeedd;
+  --surface: #fffdf8;
+  --surface-2: #fdf0de;
+  --ink: #2d2320;
+  --ink-2: #6b5a52;
+  --ink-3: #7d6759;
+  --border: #f0dfc8;
+  --border-strong: #e2c9a8;
 
-  --red: #4f46e5;
-  --red-strong: #4338ca;
-  --red-soft: #ecebfb;
-  --gold: #f59e0b;
-  --gold-strong: #b6770a;
-  --gold-soft: #fdf0d7;
-  --teal: #0ea5a4;
-  --teal-strong: #0c8584;
-  --teal-soft: #d6f3f2;
-  --plum: #7c3aed;
-  --plum-soft: #f1e9fe;
+  /* --red = 石榴红（主色）；--teal = 深青（辅色）；--gold/--plum 为暖色点缀 */
+  --red: #ce2740;
+  --red-strong: #a81c33;
+  --red-soft: #fde3e6;
+  --gold: #f0a840;
+  --gold-strong: #8f5a06;
+  --gold-soft: #fdebd0;
+  --teal: #0e5a5e;
+  --teal-strong: #0a4548;
+  --teal-soft: #d9ecea;
+  --plum: #9d3b5c;
+  --plum-soft: #f7e0e8;
 
   --on-red: #ffffff;
-  --on-gold: #1c1b2e;
+  --on-gold: #3a2703;
   --on-teal: #ffffff;
 
-  --success: #0ea5a4;
+  --success: #0e6b5e;
   --warning: #b45309;
-  --danger: #dc2626;
+  --danger: #b91c1c;
 
-  --r-sm: 10px;
-  --r: 16px;
-  --r-lg: 22px;
-  --r-xl: 30px;
+  /* 大圆角：rounded-lg/xl/2xl/3xl 经 --ui-radius-* 分别落到 14/20/28/36 */
+  --r-sm: 14px;
+  --r: 20px;
+  --r-lg: 28px;
+  --r-xl: 36px;
   --r-pill: 999px;
 
-  --shadow-sm: 0 2px 8px -3px rgba(33, 26, 23, 0.14);
-  --shadow: 0 14px 30px -18px rgba(33, 26, 23, 0.28);
-  --shadow-lg: 0 26px 50px -24px rgba(33, 26, 23, 0.32);
-  --ring: 0 0 0 4px rgba(79, 70, 229, 0.2);
+  --shadow-sm: 0 2px 8px -3px rgba(122, 63, 38, 0.16);
+  --shadow: 0 14px 30px -18px rgba(122, 63, 38, 0.3);
+  --shadow-lg: 0 26px 50px -24px rgba(122, 63, 38, 0.34);
+  --ring: 0 0 0 4px rgba(206, 39, 64, 0.22);
 
   --gap-block: 56px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -144,36 +148,37 @@ body.vault-tokens {
 /* ---------- Tokens: 暗色（跟随全局 .dark） ---------- */
 .dark .vault-scope,
 .dark body.vault-tokens {
-  --bg: #15151f;
-  --bg-warm: #1c1c28;
-  --surface: #1f1f2c;
-  --surface-2: #292838;
-  --ink: #ececf6;
-  --ink-2: #b6b5cf;
-  --ink-3: #85849e;
-  --border: #333247;
-  --border-strong: #45445c;
+  /* 深青夜底 + 奶油字，主色石榴红提亮但仍可配白字 */
+  --bg: #12201f;
+  --bg-warm: #182826;
+  --surface: #1d2a29;
+  --surface-2: #263735;
+  --ink: #fff3e2;
+  --ink-2: #d8c7b2;
+  --ink-3: #a99a8a;
+  --border: #33443f;
+  --border-strong: #465a53;
 
-  --red: #6366f1;
-  --red-strong: #818cf8;
-  --red-soft: #272449;
-  --gold: #f6b73c;
-  --gold-strong: #f8c869;
-  --gold-soft: #38320f;
-  --teal: #2dd4bf;
-  --teal-strong: #5ee0d0;
-  --teal-soft: #123230;
-  --plum: #a78bfa;
-  --plum-soft: #2c2447;
+  --red: #d63a52;
+  --red-strong: #f0566e;
+  --red-soft: #3d1e26;
+  --gold: #f2b25c;
+  --gold-strong: #f7c887;
+  --gold-soft: #3a2c14;
+  --teal: #35a79b;
+  --teal-strong: #6fd3c6;
+  --teal-soft: #173633;
+  --plum: #e08aac;
+  --plum-soft: #38202c;
 
   --on-red: #ffffff;
-  --on-gold: #1c1b2e;
-  --on-teal: #08221f;
+  --on-gold: #2d1e05;
+  --on-teal: #06201e;
 
   --shadow-sm: 0 2px 8px -3px rgba(0, 0, 0, 0.5);
   --shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 28px 54px -22px rgba(0, 0, 0, 0.66);
-  --ring: 0 0 0 4px rgba(99, 102, 241, 0.32);
+  --ring: 0 0 0 4px rgba(240, 86, 110, 0.32);
 }
 
 /* ---------- Base（限定在作用域内） ----------
@@ -200,7 +205,43 @@ body.vault-tokens {
   .vault-scope ul { margin: 0; }
   .vault-scope :focus-visible,
   .vault-navbar :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
-  .vault-scope ::selection { background: var(--gold-soft); color: var(--ink); }
+  .vault-scope ::selection { background: var(--red-soft); color: var(--ink); }
+
+  /* 大圆角兜底：只给没写 rounded-* 的元素垫底。本层是 base，Tailwind
+     utilities 层始终压过它，所以 rounded-full 头像、rounded-none 等
+     合理例外不受影响。body.vault-tokens 一并覆盖 Teleport 到 body 的浮层
+     （弹窗 / Toast / Select 等）内部的按钮、输入框与图片。 */
+  :is(.vault-scope, body.vault-tokens) :is(button, input, select, textarea) {
+    border-radius: var(--r-sm);
+  }
+  /* 勾选/单选/滑杆保持原生小圆角，不被大圆角撑成胶囊 */
+  :is(.vault-scope, body.vault-tokens) input:is([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
+    border-radius: 4px;
+  }
+  :is(.vault-scope, body.vault-tokens) input[type='radio'] { border-radius: var(--r-pill); }
+  /* 图片统一圆角（logo/二维码等已在模板里写 rounded-none 例外） */
+  :is(.vault-scope, body.vault-tokens) img {
+    border-radius: var(--r);
+  }
+  /* 卡片/弹窗/浮层面板兜底（写了 rounded-* 的由 utility 决定） */
+  :is(.vault-scope, body.vault-tokens) :is([role='dialog'], [role='alertdialog'], [role='alert'], [data-slot='card'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='tooltip-content']) {
+    border-radius: var(--r-lg);
+  }
+}
+
+/* 贴底抽屉式弹窗只有 rounded-t-2xl（Tailwind 默认 16px，未走 --ui-radius-*），
+   在 utilities 层以更高特异性把顶角抬到 --r-lg；底角保持贴底不圆。
+   md 以上弹窗自带 md:rounded-2xl（28px），此处不干预。 */
+@layer utilities {
+  body.vault-tokens :is([role='dialog'], [role='alertdialog']).rounded-t-2xl {
+    border-top-left-radius: var(--r-lg);
+    border-top-right-radius: var(--r-lg);
+  }
+  @media (min-width: 768px) {
+    body.vault-tokens :is([role='dialog'], [role='alertdialog']).rounded-t-2xl {
+      border-radius: var(--r-lg);
+    }
+  }
 }
 
 /* ---------- 响应式 / 无障碍 ---------- */

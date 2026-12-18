@@ -1,15 +1,16 @@
 <template>
-  <RouterLink :to="`/products/${product.slug}`" class="group flex h-full flex-col gap-2.5 rounded-xl border bg-card p-3 text-left transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]" :class="{ 'opacity-[0.74]': soldOut }">
+  <RouterLink :to="`/products/${product.slug}`" class="group flex h-full flex-col gap-2.5 rounded-2xl border bg-card p-3 text-left transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]" :class="{ 'opacity-[0.74]': soldOut }">
     <div class="flex flex-col items-stretch gap-[11px]">
       <span
-        class="relative grid h-[104px] sm:h-[124px] w-full flex-none place-items-center overflow-hidden rounded-[13px] will-change-transform after:absolute after:inset-0 after:bg-[radial-gradient(130%_80%_at_78%_14%,rgba(255,255,255,0.26),transparent_56%)]"
+        class="relative grid h-[104px] sm:h-[124px] w-full flex-none place-items-center overflow-hidden rounded-[20px] will-change-transform after:absolute after:inset-0 after:bg-[radial-gradient(130%_80%_at_78%_14%,rgba(255,255,255,0.26),transparent_56%)]"
         :class="coverClass"
       >
         <img v-if="coverImage" :src="coverImage" :alt="title" loading="lazy" class="absolute inset-0 h-full w-full object-contain" @error="imageErrored = true" />
         <Package v-else class="relative z-[1] h-[58px] w-[58px] text-white" />
+        <PawPrint class="absolute -bottom-2 -right-2 z-[1] h-12 w-12 rotate-[-14deg] text-white/25" aria-hidden="true" />
         <!-- 商家标签浮层 -->
         <div v-if="!soldOut && product.tags && product.tags.length" class="absolute right-1.5 top-1.5 z-[3] flex max-w-[80%] flex-wrap justify-end gap-1">
-          <span v-for="(tag, i) in product.tags.slice(0, 2)" :key="i" class="inline-flex max-w-full items-center truncate rounded-md border border-white/25 bg-black/55 px-2 py-[3px] text-[11.5px] font-bold text-white backdrop-blur-sm">{{ tag }}</span>
+          <span v-for="(tag, i) in product.tags.slice(0, 2)" :key="i" class="inline-flex max-w-full items-center truncate rounded-full border border-white/25 bg-black/55 px-2 py-[3px] text-[11.5px] font-bold text-white backdrop-blur-sm">{{ tag }}</span>
         </div>
       </span>
       <div class="flex min-w-0 flex-col gap-0.5 px-1">
@@ -67,7 +68,7 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlarmClock, Lock, Package, Pencil, UserPlus, XCircle, Zap } from 'lucide-vue-next'
+import { AlarmClock, Lock, Package, PawPrint, Pencil, UserPlus, XCircle, Zap } from 'lucide-vue-next'
 import { getFirstImageUrl, getImageUrl } from '../../../utils/image'
 import { useLocalized, useProductLabels } from '../../../composables/useProduct'
 
@@ -82,13 +83,13 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
-// 封面渐变（对应原 cover-red/teal/plum/gold/ink）
+// 封面渐变：石榴红 / 深青 / 莓果 / 奶油金 / 深青墨，轮换不撞色
 const covers = [
-  'bg-[linear-gradient(135deg,#7b74f2,var(--red))]',
-  'bg-[linear-gradient(135deg,#1cc0bf,var(--teal))]',
-  'bg-[linear-gradient(135deg,#9b6cf5,var(--plum))]',
-  'bg-[linear-gradient(135deg,#f7bd4e,var(--gold))]',
-  'bg-[linear-gradient(135deg,#3a3950,var(--ink))]',
+  'bg-[linear-gradient(135deg,#f0566e,var(--red))]',
+  'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
+  'bg-[linear-gradient(135deg,#c65d7b,var(--plum))]',
+  'bg-[linear-gradient(135deg,#f7c873,var(--gold))]',
+  'bg-[linear-gradient(135deg,#33514f,var(--teal-strong))]',
 ]
 const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
 

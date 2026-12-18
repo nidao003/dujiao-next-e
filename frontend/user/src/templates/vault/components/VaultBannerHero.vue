@@ -1,13 +1,41 @@
 <template>
   <section v-if="showHeroSection" class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
     <div
-      class="vault-hero relative overflow-hidden rounded-2xl shadow-[var(--shadow)]"
+      class="vault-hero relative overflow-hidden rounded-3xl shadow-[var(--shadow)]"
       @touchstart="onBannerTouchStart"
       @touchend="onBannerTouchEnd"
     >
-      <!-- 无文字品牌背景：纯 CSS 渐变 + 几何图形，文案只保留 HTML 一层 -->
-      <div class="vault-hero-grid" aria-hidden="true"></div>
-      <div class="vault-hero-mark" aria-hidden="true"><span></span><span></span><i></i></div>
+      <!-- 订订猫装饰：纯 SVG 猫脸 + 爪印，不依赖图片文件 -->
+      <svg class="vault-hero-paws" viewBox="0 0 1180 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <g id="vault-paw">
+            <ellipse cx="0" cy="10" rx="13" ry="10" />
+            <ellipse cx="-16" cy="-4" rx="6" ry="8" transform="rotate(-18 -16 -4)" />
+            <ellipse cx="-6" cy="-12" rx="6" ry="8.5" transform="rotate(-6 -6 -12)" />
+            <ellipse cx="6" cy="-12" rx="6" ry="8.5" transform="rotate(6 6 -12)" />
+            <ellipse cx="16" cy="-4" rx="6" ry="8" transform="rotate(18 16 -4)" />
+          </g>
+        </defs>
+        <use href="#vault-paw" transform="translate(560 52) rotate(-14) scale(0.9)" />
+        <use href="#vault-paw" transform="translate(648 196) rotate(12) scale(0.7)" />
+        <use href="#vault-paw" transform="translate(1086 222) rotate(-10) scale(1.15)" />
+        <use href="#vault-paw" transform="translate(452 224) rotate(16) scale(0.6)" />
+      </svg>
+      <svg class="vault-hero-cat" viewBox="0 0 220 200" aria-hidden="true">
+        <circle cx="110" cy="104" r="88" class="vault-cat-moon" />
+        <path d="M52 78 L40 22 L92 48 Z" class="vault-cat-fur" />
+        <path d="M168 78 L180 22 L128 48 Z" class="vault-cat-fur" />
+        <path d="M56 66 L50 36 L80 52 Z" class="vault-cat-ear" />
+        <path d="M164 66 L170 36 L140 52 Z" class="vault-cat-ear" />
+        <ellipse cx="110" cy="112" rx="72" ry="62" class="vault-cat-fur" />
+        <path d="M66 108 q10 10 20 0" class="vault-cat-line" />
+        <path d="M134 108 q10 10 20 0" class="vault-cat-line" />
+        <path d="M104 126 h12 l-6 7 Z" class="vault-cat-nose" />
+        <path d="M110 133 q0 8 -10 8 M110 133 q0 8 10 8" class="vault-cat-line" />
+        <path d="M34 122 l30 4 M36 140 l28 -4 M186 122 l-30 4 M184 140 l-28 -4" class="vault-cat-whisker" />
+        <circle cx="62" cy="130" r="9" class="vault-cat-blush" />
+        <circle cx="158" cy="130" r="9" class="vault-cat-blush" />
+      </svg>
 
       <!-- Loading skeleton -->
       <div v-if="bannerLoading" class="relative flex min-h-[168px] flex-col justify-end gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
@@ -39,7 +67,7 @@
 
         <div class="mt-auto max-w-[640px] space-y-2.5">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/45 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.04em] text-white backdrop-blur-sm">
-            <Zap class="h-3.5 w-3.5" /> {{ t('vault.hero.badge') }}
+            <PawPrint class="h-3.5 w-3.5" /> {{ t('vault.hero.badge') }}
           </span>
           <h2 class="max-w-[18ch] text-[26px] font-extrabold leading-[1.15] text-white sm:text-[32px] md:text-[36px]">{{ heroTitle }}</h2>
           <p class="line-clamp-2 max-w-[52ch] text-sm leading-relaxed text-white/80 sm:text-[15px]">{{ heroSubtitle }}</p>
@@ -78,7 +106,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, ChevronLeft, ChevronRight, Zap } from 'lucide-vue-next'
+import { ArrowRight, ChevronLeft, ChevronRight, PawPrint } from 'lucide-vue-next'
 import { useBannerCarousel } from '../../../composables/useBannerCarousel'
 
 const { t } = useI18n()
@@ -106,51 +134,49 @@ onUnmounted(() => stopHeroAutoPlay())
 </script>
 
 <style scoped>
+/* 石榴红 → 奶油光晕 → 深青；左侧压暗保文案对比度，亮/暗模式同一品牌块 */
 .vault-hero {
   background:
-    radial-gradient(560px 300px at 88% -10%, rgba(20, 184, 166, 0.38), transparent 62%),
-    radial-gradient(520px 320px at 72% 118%, rgba(124, 58, 237, 0.42), transparent 64%),
-    linear-gradient(112deg, #070b18 0%, #0b1226 52%, #131a38 100%);
+    radial-gradient(480px 280px at 86% 8%, rgba(255, 249, 240, 0.5), transparent 62%),
+    radial-gradient(520px 320px at 78% 122%, rgba(14, 90, 94, 0.75), transparent 66%),
+    linear-gradient(112deg, #8f1830 0%, #ce2740 46%, #0e5a5e 118%);
 }
-.vault-hero-grid {
+.vault-hero-paws {
   position: absolute;
   inset: 0;
-  background:
-    repeating-linear-gradient(115deg, rgba(148, 163, 255, 0.09) 0 1px, transparent 1px 26px),
-    linear-gradient(90deg, rgba(7, 11, 24, 0.55), transparent 58%);
-  mask-image: linear-gradient(90deg, transparent 30%, black 78%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 30%, black 78%);
+  width: 100%;
+  height: 100%;
+  fill: #fff9f0;
+  opacity: 0.16;
+  pointer-events: none;
 }
-.vault-hero-mark {
+.vault-hero-cat {
   position: absolute;
-  right: clamp(18px, 7vw, 96px);
+  right: clamp(10px, 5vw, 72px);
   top: 50%;
-  width: clamp(120px, 17vw, 196px);
-  aspect-ratio: 1.35;
-  transform: translateY(-50%);
-  opacity: 0.95;
+  width: clamp(132px, 19vw, 212px);
+  transform: translateY(-50%) rotate(3deg);
+  pointer-events: none;
 }
-.vault-hero-mark span {
-  position: absolute;
-  left: 50%;
-  width: 78%;
-  height: 52%;
-  transform: translateX(-50%) rotate(45deg) skew(-18deg, -18deg);
-  border-radius: 14px;
+.vault-cat-moon { fill: #fff9f0; opacity: 0.92; }
+.vault-cat-fur { fill: #0e5a5e; }
+.vault-cat-ear { fill: #f2a7b3; }
+.vault-cat-nose { fill: #ce2740; }
+.vault-cat-blush { fill: #f0566e; opacity: 0.55; }
+.vault-cat-line {
+  fill: none;
+  stroke: #fff9f0;
+  stroke-width: 5;
+  stroke-linecap: round;
 }
-.vault-hero-mark span:first-child { top: 0; background: linear-gradient(135deg, #2dd4bf, #0d9488); }
-.vault-hero-mark span:last-of-type { bottom: 0; background: linear-gradient(135deg, #a78bfa, #6d28d9); }
-.vault-hero-mark i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 17px;
-  height: 17px;
-  border-radius: 999px;
-  background: #070b18;
-  transform: translate(-50%, -50%);
+.vault-cat-whisker {
+  stroke: #fff9f0;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  opacity: 0.85;
 }
 @media (max-width: 640px) {
-  .vault-hero-mark { right: -34px; opacity: 0.38; }
+  .vault-hero-cat { right: -38px; opacity: 0.42; }
+  .vault-hero-paws { opacity: 0.1; }
 }
 </style>
