@@ -42,6 +42,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker:
+    # subforge 是独立私有发布仓库，只发布 GitHub Release，不推公共镜像。
+    if: github.repository != 'nidao003/subforge'
     runs-on: ubuntu-latest
     permissions:
       contents: read
