@@ -38,7 +38,7 @@ func TestAffiliateOrderPaidWorkerCreatesCommission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open db failed: %v", err)
 	}
-	if err := db.AutoMigrate(&affiliatedomain.Profile{}, &affiliatedomain.Commission{}); err != nil {
+	if err := db.AutoMigrate(&affiliatedomain.Profile{}, &affiliatedomain.Commission{}, &affiliatedomain.Invite{}); err != nil {
 		t.Fatalf("migrate failed: %v", err)
 	}
 	profile := affiliatedomain.Profile{UserID: 1, AffiliateCode: "WORKER1", Status: constants.AffiliateProfileStatusActive}
