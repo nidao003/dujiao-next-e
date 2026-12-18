@@ -142,14 +142,14 @@ onUnmounted(() => stopHeroAutoPlay())
   background:
     radial-gradient(480px 280px at 86% 8%, rgba(255, 201, 163, 0.55), transparent 62%),
     radial-gradient(520px 320px at 78% 122%, rgba(255, 181, 158, 0.4), transparent 66%),
-    linear-gradient(112deg, #0b3d3a 0%, #0f766e 58%, #2a9d8f 118%);
+    linear-gradient(112deg, #115e59 0%, #0f766e 58%, #3aa99a 118%);
 }
 .vault-hero-paws {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  fill: #fff8ee;
+  fill: #fafaf7;
   opacity: 0.16;
   pointer-events: none;
 }
@@ -162,7 +162,7 @@ onUnmounted(() => stopHeroAutoPlay())
   pointer-events: none;
 }
 .vault-cat-moon { fill: #ffc9a3; opacity: 0.92; }
-.vault-cat-fur { fill: #fff8ee; }
+.vault-cat-fur { fill: #fafaf7; }
 .vault-cat-ear { fill: #ffb59e; }
 .vault-cat-nose { fill: #f08a80; }
 .vault-cat-blush { fill: #ffb59e; opacity: 0.55; }
@@ -180,7 +180,7 @@ onUnmounted(() => stopHeroAutoPlay())
 }
 .vault-hero--embedded .vault-hero-cat { width: clamp(120px, 15vw, 184px); }
 @media (max-width: 640px) {
-  .vault-hero-cat { right: -38px; opacity: 0.42; }
+  .vault-hero-cat { right: -64px; opacity: 0.16; }
   .vault-hero-paws { opacity: 0.1; }
 }
 </style>
