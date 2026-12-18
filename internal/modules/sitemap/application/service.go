@@ -67,12 +67,16 @@ func (s *Service) Generate(ctx context.Context, baseURL string) (string, error) 
 	return xmlStr, nil
 }
 
-// GenerateRobots 生成 robots.txt 内容
-func (s *Service) GenerateRobots(baseURL string) string {
+// GenerateRobots 生成 robots.txt 内容。
+// includeLLMs 仅 vault 模板站点开启：附 Content-Signal 与 llms.txt 入口；
+// classic 等既有站点保持原输出，不改变其 robots/llms 现有行为。
+func (s *Service) GenerateRobots(baseURL string, includeLLMs bool) string {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	var b strings.Builder
 	b.WriteString("User-agent: *\n")
-	b.WriteString("Content-Signal: ai-train=no, search=yes, ai-input=yes\n")
+	if includeLLMs {
+		b.WriteString("Content-Signal: ai-train=no, search=yes, ai-input=yes\n")
+	}
 	// 前台是 CSR，爬虫渲染时要能请求公开接口，否则商品页会被判为 Soft 404
 	b.WriteString("Allow: /api/v1/public/\n")
 	b.WriteString("Disallow: /api/\n")
@@ -90,9 +94,11 @@ func (s *Service) GenerateRobots(baseURL string) string {
 		b.WriteString("Sitemap: ")
 		b.WriteString(baseURL)
 		b.WriteString("/sitemap.xml\n")
-		b.WriteString("# llms.txt: ")
-		b.WriteString(baseURL)
-		b.WriteString("/llms.txt\n")
+		if includeLLMs {
+			b.WriteString("# llms.txt: ")
+			b.WriteString(baseURL)
+			b.WriteString("/llms.txt\n")
+		}
 	}
 	return b.String()
 }

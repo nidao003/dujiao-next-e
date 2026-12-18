@@ -24,6 +24,14 @@ func (r Reader) GetSiteURL() (string, error) {
 	return brand.SiteURL, nil
 }
 
+// GetStorefrontTemplate 返回配置的店面模板名（classic / vault / atelier）。
+func (r Reader) GetStorefrontTemplate() (string, error) {
+	if r.settings == nil {
+		return "", nil
+	}
+	return r.settings.GetStorefrontTemplate()
+}
+
 // GetSiteName 返回配置的站点名称。
 func (r Reader) GetSiteName() (string, error) {
 	if r.settings == nil {

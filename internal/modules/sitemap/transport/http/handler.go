@@ -12,7 +12,7 @@ import (
 // Generator 生成 sitemap.xml / robots.txt。
 type Generator interface {
 	Generate(ctx context.Context, baseURL string) (string, error)
-	GenerateRobots(baseURL string) string
+	GenerateRobots(baseURL string, includeLLMs bool) string
 	GenerateLLMs(ctx context.Context, baseURL, siteName string) (string, error)
 }
 
@@ -20,6 +20,17 @@ type Generator interface {
 type SiteBrandReader interface {
 	GetSiteURL() (string, error)
 	GetSiteName() (string, error)
+	GetStorefrontTemplate() (string, error)
+}
+
+// llmsEnabled 仅 vault 模板站点启用后端 llms.txt / Content-Signal；
+// classic 等既有站点保持原行为（其 llms/robots 由既有链路提供，不被覆盖）。
+func (h *Handler) llmsEnabled() bool {
+	if h == nil || h.brand == nil {
+		return false
+	}
+	template, err := h.brand.GetStorefrontTemplate()
+	return err == nil && strings.TrimSpace(template) == "vault"
 }
 
 // Handler 处理 SEO 静态资源请求。
@@ -57,7 +68,7 @@ func (h *Handler) GetRobots(c *gin.Context) {
 	body := "User-agent: *\nDisallow:\n"
 	if h != nil && h.sitemap != nil {
 		baseURL = h.resolveBaseURL(c)
-		body = h.sitemap.GenerateRobots(baseURL)
+		body = h.sitemap.GenerateRobots(baseURL, h.llmsEnabled())
 	}
 
 	c.Header("Cache-Control", "public, max-age=3600")
@@ -92,6 +103,10 @@ func (h *Handler) resolveBaseURL(c *gin.Context) string {
 func (h *Handler) GetLLMs(c *gin.Context) {
 	if h == nil || h.sitemap == nil {
 		c.String(503, "llms service unavailable")
+		return
+	}
+	if !h.llmsEnabled() {
+		c.String(404, "not found")
 		return
 	}
 	baseURL := h.resolveBaseURL(c)
