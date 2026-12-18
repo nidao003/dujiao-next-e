@@ -66,6 +66,100 @@
       </div>
     </div>
 
+
+    <template v-if="isAgent && agentDashboard">
+      <div class="rounded-2xl border bg-card p-7 shadow-sm">
+        <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.title') }}</h3>
+        <p class="mt-1 text-sm text-muted-foreground">{{ t('personalCenter.affiliate.agent.subtitle', { percent: agentDashboard.profit_share_percent }) }}</p>
+        <div class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div v-for="period in agentPeriods" :key="period.key" class="rounded-xl border p-4">
+            <div class="text-xs text-muted-foreground">{{ period.label }}</div>
+            <div class="mt-2 space-y-1 text-sm text-foreground">
+              <div class="flex justify-between"><span>{{ t('personalCenter.affiliate.agent.orders') }}</span><b>{{ period.stats.order_count }}</b></div>
+              <div class="flex justify-between"><span>{{ t('personalCenter.affiliate.agent.sale') }}</span><span class="tabular-nums">{{ period.stats.sale_amount }}</span></div>
+              <div class="flex justify-between"><span>{{ t('personalCenter.affiliate.agent.cost') }}</span><span class="tabular-nums">{{ period.stats.cost_amount }}</span></div>
+              <div class="flex justify-between"><span>{{ t('personalCenter.affiliate.agent.profit') }}</span><span class="tabular-nums">{{ period.stats.profit_amount }}</span></div>
+              <div class="flex justify-between font-bold"><span>{{ t('personalCenter.affiliate.agent.share') }}</span><span class="tabular-nums">{{ period.stats.share_amount }}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border bg-card p-7 shadow-sm">
+        <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.linksTitle') }}</h3>
+        <form class="mt-4 flex flex-wrap gap-3" @submit.prevent="handleCreateLink">
+          <Input v-model="newLinkName" type="text" class="h-11 w-full md:w-64" :placeholder="t('personalCenter.affiliate.agent.linkNamePlaceholder')" />
+          <Button type="submit" :disabled="creatingLink" class="h-11 px-5 font-bold">{{ t('personalCenter.affiliate.agent.createLink') }}</Button>
+        </form>
+        <div v-if="!agentDashboard.links?.length" class="mt-4 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+          {{ t('personalCenter.affiliate.agent.linkEmpty') }}
+        </div>
+        <div v-else class="mt-4 space-y-3">
+          <div v-for="link in agentDashboard.links" :key="link.id" class="rounded-xl border p-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <b class="text-foreground">{{ link.name }}</b>
+              <Badge :variant="link.status === 'active' ? 'success' : 'neutral'" size="sm">{{ link.status === 'active' ? t('personalCenter.affiliate.agent.enable') : t('personalCenter.affiliate.agent.disable') }}</Badge>
+              <span class="text-xs text-muted-foreground break-all">{{ origin }}{{ link.path }}</span>
+            </div>
+            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{{ t('personalCenter.affiliate.agent.clicks') }} {{ link.click_count }}</span>
+              <span>{{ t('personalCenter.affiliate.agent.orders') }} {{ link.order_count }}</span>
+              <span>{{ t('personalCenter.affiliate.agent.sale') }} {{ link.sale_amount }}</span>
+              <span>{{ t('personalCenter.affiliate.agent.profit') }} {{ link.profit_amount }}</span>
+              <span>{{ t('personalCenter.affiliate.agent.share') }} {{ link.share_amount }}</span>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <Button type="button" variant="outline" size="sm" @click="copyLink(link)">{{ t('personalCenter.affiliate.agent.copy') }}</Button>
+              <Button type="button" variant="outline" size="sm" @click="toggleLink(link)">
+                {{ link.status === 'active' ? t('personalCenter.affiliate.agent.disable') : t('personalCenter.affiliate.agent.enable') }}
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border bg-card p-7 shadow-sm">
+        <div class="mb-4 flex items-center justify-between">
+          <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.ordersTitle') }}</h3>
+          <Button type="button" variant="outline" size="sm" @click="loadAgentOrders(agentOrdersPagination.page)">{{ t('orders.filters.refresh') }}</Button>
+        </div>
+        <div v-if="agentOrders.length === 0" class="rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+          {{ t('personalCenter.affiliate.agent.ordersEmpty') }}
+        </div>
+        <div v-else class="overflow-x-auto rounded-xl border">
+          <Table>
+            <TableHeader>
+              <TableRow class="bg-muted/50">
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.table.orderNo') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.product') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sale') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.cost') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.profit') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.share') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sourceLink') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.table.status') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.table.createdAt') }}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="item in agentOrders" :key="item.commission_id">
+                <TableCell class="px-4 tabular-nums text-xs text-foreground">{{ item.order_no || item.order_id }}</TableCell>
+                <TableCell class="px-4 text-xs text-foreground">{{ item.product || '-' }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.sale_amount }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.cost_amount }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.profit_amount }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs font-bold">{{ item.share_amount }}</TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.link_name || '-' }}</TableCell>
+                <TableCell class="px-4"><Badge :variant="commissionStatusVariant(item.status)" size="sm">{{ commissionStatusLabel(item.status) }}</Badge></TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.created_at) }}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+        <PaginationNav :current-page="agentOrdersPagination.page" :total-pages="agentOrdersPagination.total_page" :loading="agentOrdersLoading" :scroll-top="false" @change-page="loadAgentOrders" />
+      </div>
+    </template>
+
     <div v-if="dashboard?.opened" class="rounded-2xl border bg-card p-7 shadow-sm">
       <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.withdrawTitle') }}</h3>
       <p class="mt-1 text-sm text-muted-foreground">{{ t('personalCenter.affiliate.withdrawSubtitle') }}</p>
@@ -188,7 +282,10 @@
           <TableBody>
             <TableRow v-for="item in withdraws" :key="item.id">
               <TableCell class="px-4 tabular-nums text-xs text-foreground">{{ item.amount }}</TableCell>
-              <TableCell class="px-4 text-xs text-muted-foreground">{{ item.channel }}</TableCell>
+              <TableCell class="px-4 text-xs text-muted-foreground">
+                {{ item.channel }}
+                <div v-if="item.paid_at" class="mt-0.5">{{ t('personalCenter.affiliate.agent.payoutInfo', { method: item.payout_method || item.channel, note: item.payout_note || '', time: formatDate(item.paid_at) }) }}</div>
+              </TableCell>
               <TableCell class="px-4">
                 <Badge :variant="withdrawStatusVariant(item.status)" size="sm">
                   {{ withdrawStatusLabel(item.status) }}
@@ -216,7 +313,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Megaphone } from 'lucide-vue-next'
 import PanelHeading from '../../components/shared/PanelHeading.vue'
-import { affiliateAPI, type AffiliateCommissionData, type AffiliateDashboardData, type AffiliateWithdrawData } from '../../api'
+import { affiliateAPI, type AffiliateCommissionData, type AffiliateDashboardData, type AffiliateWithdrawData, type AgentDashboardData, type AgentLinkData, type AgentOrderData } from '../../api'
 import {
   AFFILIATE_COMMISSION_STATUS_AVAILABLE,
   AFFILIATE_COMMISSION_STATUS_PENDING_CONFIRM,
@@ -247,6 +344,22 @@ const submittingWithdraw = ref(false)
 const commissionsLoading = ref(false)
 const withdrawsLoading = ref(false)
 const dashboard = ref<AffiliateDashboardData | null>(null)
+const agentDashboard = ref<AgentDashboardData | null>(null)
+const agentOrders = ref<AgentOrderData[]>([])
+const agentOrdersLoading = ref(false)
+const newLinkName = ref('')
+const creatingLink = ref(false)
+const origin = typeof window !== 'undefined' ? window.location.origin : ''
+const isAgent = computed(() => dashboard.value?.profile_type === 'agent')
+const agentPeriods = computed(() => {
+  if (!agentDashboard.value) return []
+  return [
+    { key: 'today', label: t('personalCenter.affiliate.agent.today'), stats: agentDashboard.value.today },
+    { key: 'month', label: t('personalCenter.affiliate.agent.month'), stats: agentDashboard.value.month },
+    { key: 'total', label: t('personalCenter.affiliate.agent.total'), stats: agentDashboard.value.total },
+  ]
+})
+const agentOrdersPagination = reactive({ page: 1, page_size: 20, total: 0, total_page: 1 })
 const panelAlert = ref<PageAlert | null>(null)
 
 const commissions = ref<AffiliateCommissionData[]>([])
@@ -342,9 +455,64 @@ const loadWithdraws = async (page = 1) => {
   }
 }
 
+const loadAgentData = async () => {
+  if (!isAgent.value) return
+  try {
+    const response = await affiliateAPI.agentDashboard()
+    agentDashboard.value = response.data.data || null
+  } catch {
+    agentDashboard.value = null
+  }
+  await loadAgentOrders(1)
+}
+
+const loadAgentOrders = async (page = 1) => {
+  agentOrdersLoading.value = true
+  try {
+    const response = await affiliateAPI.agentOrders({ page, page_size: agentOrdersPagination.page_size })
+    agentOrders.value = response.data.data || []
+    Object.assign(agentOrdersPagination, response.data.pagination || agentOrdersPagination)
+  } catch {
+    agentOrders.value = []
+  } finally {
+    agentOrdersLoading.value = false
+  }
+}
+
+const handleCreateLink = async () => {
+  creatingLink.value = true
+  try {
+    await affiliateAPI.createAgentLink({ name: newLinkName.value.trim() })
+    newLinkName.value = ''
+    await loadAgentData()
+  } catch (err: any) {
+    panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }
+  } finally {
+    creatingLink.value = false
+  }
+}
+
+const toggleLink = async (link: AgentLinkData) => {
+  try {
+    await affiliateAPI.setAgentLinkStatus(link.id, { status: link.status === 'active' ? 'disabled' : 'active' })
+    await loadAgentData()
+  } catch (err: any) {
+    panelAlert.value = { level: 'error', message: err?.message || t('personalCenter.affiliate.errors.loadFailed') }
+  }
+}
+
+const copyLink = async (link: AgentLinkData) => {
+  try {
+    await navigator.clipboard.writeText(`${origin}${link.path}`)
+    panelAlert.value = { level: 'success', message: t('personalCenter.affiliate.copySuccess') }
+  } catch {
+    panelAlert.value = { level: 'error', message: t('personalCenter.affiliate.errors.copyFailed') }
+  }
+}
+
 const reloadOpenedData = async () => {
   if (!dashboard.value?.opened) return
-  await Promise.all([loadCommissions(1), loadWithdraws(1)])
+  await Promise.all([loadCommissions(1), loadWithdraws(1), loadAgentData()])
 }
 
 const initialize = async () => {

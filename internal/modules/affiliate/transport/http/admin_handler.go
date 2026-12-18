@@ -2,6 +2,7 @@ package affiliatehttp
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	affiliatedomain "github.com/dujiao-next/internal/modules/affiliate/domain"
@@ -12,6 +13,7 @@ import (
 	"github.com/dujiao-next/internal/platform/http/response"
 
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 )
 
 // AdminService 是后台推广返利管理端口。
@@ -22,6 +24,9 @@ type AdminService interface {
 	UpdateAffiliateProfileStatus(profileID uint, status string) (*affiliatedomain.Profile, error)
 	BatchUpdateAffiliateProfileStatus(profileIDs []uint, status string) (int64, error)
 	ReviewWithdraw(adminID, withdrawID uint, action, reason string) (*affiliatedomain.WithdrawRequest, error)
+	ReviewWithdrawWithPayout(adminID, withdrawID uint, action, reason, payoutMethod, payoutNote string) (*affiliatedomain.WithdrawRequest, error)
+	AdminOpenAgent(input affiliateapp.AdminOpenAgentInput) (*affiliatedomain.Profile, error)
+	AdminUpdateAgent(profileID uint, sharePercent decimal.Decimal, remark, status string) (*affiliatedomain.Profile, error)
 }
 
 type profileStatusRequest struct {
@@ -34,7 +39,22 @@ type batchProfileStatusRequest struct {
 }
 
 type reviewWithdrawRequest struct {
-	Reason string `json:"reason"`
+	Reason       string `json:"reason"`
+	PayoutMethod string `json:"payout_method"`
+	PayoutNote   string `json:"payout_note"`
+}
+
+type openAgentRequest struct {
+	UserID             uint    `json:"user_id"`
+	Email              string  `json:"email"`
+	ProfitSharePercent float64 `json:"profit_share_percent"`
+	Remark             string  `json:"remark"`
+}
+
+type updateAgentRequest struct {
+	ProfitSharePercent *float64 `json:"profit_share_percent"`
+	Remark             string   `json:"remark"`
+	Status             string   `json:"status"`
 }
 
 // AdminHandler 处理后台推广返利管理请求。
@@ -55,12 +75,13 @@ func (h *AdminHandler) ListAffiliateUsers(c *gin.Context) {
 	userID, _ := ginutil.ParseQueryUint(c.Query("user_id"), false)
 
 	rows, total, err := h.svc.ListAdminUsers(affiliateapp.AdminProfileListFilter{
-		Page:     page,
-		PageSize: pageSize,
-		UserID:   userID,
-		Status:   strings.TrimSpace(c.Query("status")),
-		Code:     strings.TrimSpace(c.Query("code")),
-		Keyword:  strings.TrimSpace(c.Query("keyword")),
+		Page:        page,
+		PageSize:    pageSize,
+		UserID:      userID,
+		Status:      strings.TrimSpace(c.Query("status")),
+		Code:        strings.TrimSpace(c.Query("code")),
+		Keyword:     strings.TrimSpace(c.Query("keyword")),
+		ProfileType: strings.TrimSpace(c.Query("profile_type")),
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
@@ -204,7 +225,9 @@ func (h *AdminHandler) PayAffiliateWithdraw(c *gin.Context) {
 		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
 		return
 	}
-	row, err := h.svc.ReviewWithdraw(adminID, id, constants.AffiliateWithdrawActionPay, "")
+	var req reviewWithdrawRequest
+	_ = c.ShouldBindJSON(&req)
+	row, err := h.svc.ReviewWithdrawWithPayout(adminID, id, constants.AffiliateWithdrawActionPay, "", req.PayoutMethod, req.PayoutNote)
 	if err != nil {
 		switch {
 		case errors.Is(err, affiliateapp.ErrNotFound):
@@ -217,4 +240,64 @@ func (h *AdminHandler) PayAffiliateWithdraw(c *gin.Context) {
 		return
 	}
 	response.Success(c, row)
+}
+
+// OpenAgent 后台开通大代理（私下谈定，指定用户+分成比例）
+func (h *AdminHandler) OpenAgent(c *gin.Context) {
+	var req openAgentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	share := decimal.NewFromInt(50)
+	if req.ProfitSharePercent > 0 {
+		share = decimal.NewFromFloat(req.ProfitSharePercent)
+	}
+	profile, err := h.svc.AdminOpenAgent(affiliateapp.AdminOpenAgentInput{
+		UserID: req.UserID, Email: req.Email, ProfitSharePercent: share, Remark: req.Remark,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, affiliateapp.ErrNotFound):
+			ginutil.RespondError(c, response.CodeNotFound, "error.user_not_found", nil)
+		case errors.Is(err, affiliateapp.ErrUserDisabled):
+			ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		default:
+			ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		}
+		return
+	}
+	response.Success(c, profile)
+}
+
+// UpdateAgent 后台调整大代理比例/备注/启停
+func (h *AdminHandler) UpdateAgent(c *gin.Context) {
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	var req updateAgentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	share := decimal.Zero
+	if req.ProfitSharePercent != nil {
+		share = decimal.NewFromFloat(*req.ProfitSharePercent)
+	} else if raw := strings.TrimSpace(c.Query("profit_share_percent")); raw != "" {
+		if v, perr := strconv.ParseFloat(raw, 64); perr == nil {
+			share = decimal.NewFromFloat(v)
+		}
+	}
+	profile, err := h.svc.AdminUpdateAgent(id, share, req.Remark, req.Status)
+	if err != nil {
+		if errors.Is(err, affiliateapp.ErrNotFound) {
+			ginutil.RespondError(c, response.CodeNotFound, "error.bad_request", nil)
+			return
+		}
+		ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+		return
+	}
+	response.Success(c, profile)
 }

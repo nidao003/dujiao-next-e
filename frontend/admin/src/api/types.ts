@@ -840,6 +840,8 @@ export interface AdminAffiliateWithdraw {
   account?: string
   status: string
   reject_reason?: string
+  payout_method?: string
+  payout_note?: string
   paid_at?: string
   processed_at?: string
   processor?: { username?: string; [key: string]: unknown } | string

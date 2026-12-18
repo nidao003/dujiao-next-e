@@ -34,12 +34,13 @@ type SettingsReader interface {
 }
 
 type ProfileListFilter struct {
-	Page     int
-	PageSize int
-	UserID   uint
-	Status   string
-	Code     string
-	Keyword  string
+	Page        int
+	PageSize    int
+	UserID      uint
+	Status      string
+	Code        string
+	Keyword     string
+	ProfileType string
 }
 
 type CommissionListFilter struct {
@@ -64,6 +65,31 @@ type WithdrawListFilter struct {
 	CreatedTo          *time.Time
 }
 
+// Attribution 一次归因解析结果（档案 + 可选分享链接）。
+type Attribution struct {
+	Profile *domain.Profile
+	LinkID  *uint
+	Code    string
+}
+
+// AgentAggregate 大代理某时间段汇总（仅 profit 模式、非失效佣金）。
+type AgentAggregate struct {
+	OrderCount   int64
+	SaleAmount   decimal.Decimal
+	CostAmount   decimal.Decimal
+	ProfitAmount decimal.Decimal
+	ShareAmount  decimal.Decimal
+}
+
+// LinkStats 单个分享链接统计。
+type LinkStats struct {
+	ClickCount   int64
+	OrderCount   int64
+	SaleAmount   decimal.Decimal
+	ProfitAmount decimal.Decimal
+	ShareAmount  decimal.Decimal
+}
+
 type ProfileStatsAggregate struct {
 	ClickCount          int64
 	ValidOrderCount     int64
@@ -81,7 +107,17 @@ type Store interface {
 	GetProfileByUserID(userID uint) (*domain.Profile, error)
 	GetProfileByCode(code string) (*domain.Profile, error)
 	CreateProfile(profile *domain.Profile) error
+	UpdateProfileAgent(id uint, profileType string, profitSharePercent decimal.Decimal, remark, status string, updatedAt time.Time) error
 	ListProfiles(filter ProfileListFilter) ([]domain.Profile, int64, error)
+
+	CreateLink(link *domain.Link) error
+	GetLinkByCode(code string) (*domain.Link, error)
+	ListLinksByProfile(profileID uint) ([]domain.Link, error)
+	UpdateLinkStatus(id, profileID uint, status string, updatedAt time.Time) (int64, error)
+	GetLatestAttributionByVisitorKey(visitorKey string, since time.Time) (*Attribution, error)
+	HasRecentLinkClick(linkID uint, visitorKey, landingPath string, since time.Time) (bool, error)
+	SumAgentAggregate(profileID uint, from, to *time.Time) (AgentAggregate, error)
+	GetLinkStatsBatch(profileID uint) (map[uint]LinkStats, error)
 
 	CreateClick(click *domain.Click) error
 	HasRecentClick(profileID uint, visitorKey, landingPath string, since time.Time) (bool, error)

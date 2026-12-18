@@ -27,10 +27,7 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	if err != nil {
 		return err
 	}
-	// 全站比例可能为 0：此时仍要处理商品/SKU 级覆盖的订单项，不能提前返回。
-	if !setting.Enabled {
-		return nil
-	}
+	// 大代理利润分成独立于自动分销开关；普通推广员在下方按开关拦截。
 
 	order, err := s.orderRepo.GetByID(orderID)
 	if err != nil {
@@ -53,6 +50,9 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	if order.UserID > 0 && profile.UserID == order.UserID {
 		return nil
 	}
+	if !profile.IsAgent() && !setting.Enabled {
+		return nil
+	}
 
 	commissionType := constants.AffiliateCommissionTypeOrder
 	existing, err := s.repo.GetCommissionByOrderAndProfile(order.ID, profile.ID, commissionType)
@@ -63,15 +63,24 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 		return nil
 	}
 
-	calculation, err := s.calculateCommission(order, setting.CommissionRate)
-	if err != nil {
-		return err
+	var calculation commissionCalculation
+	if profile.IsAgent() {
+		calculation = calculateAgentProfit(order, profile.ProfitSharePercent.Decimal)
+		if calculation.SaleAmount.LessThanOrEqual(decimal.Zero) {
+			return nil
+		}
+	} else {
+		var err error
+		calculation, err = s.calculateCommission(order, setting.CommissionRate)
+		if err != nil {
+			return err
+		}
+		if calculation.CommissionAmount.LessThanOrEqual(decimal.Zero) {
+			return nil
+		}
 	}
 	baseAmount := calculation.BaseAmount
 	commissionAmount := calculation.CommissionAmount
-	if commissionAmount.LessThanOrEqual(decimal.Zero) {
-		return nil
-	}
 	rate := calculation.RatePercent
 
 	paidAt := time.Now()
@@ -89,6 +98,10 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 		confirmAt = &t
 	}
 
+	mode := constants.AffiliateCommissionModeAmount
+	if profile.IsAgent() {
+		mode = constants.AffiliateCommissionModeProfit
+	}
 	commission := &affiliatedomain.Commission{
 		AffiliateProfileID: profile.ID,
 		OrderID:            order.ID,
@@ -99,6 +112,12 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 		Status:             status,
 		ConfirmAt:          confirmAt,
 		AvailableAt:        availableAt,
+		AffiliateLinkID:    order.AffiliateLinkID,
+		CommissionMode:     mode,
+		SaleAmount:         money.FromDecimal(calculation.SaleAmount),
+		CostAmount:         money.FromDecimal(calculation.CostAmount),
+		ProfitAmount:       money.FromDecimal(calculation.ProfitAmount),
+		ProductSummary:     calculation.ProductSummary,
 	}
 	return s.repo.CreateCommission(commission)
 }
@@ -237,6 +256,17 @@ func (s *Service) HandleOrderRefunded(
 
 		item.CommissionAmount = money.FromDecimal(nextCommission)
 		item.BaseAmount = money.FromDecimal(nextBase)
+		scaleSnapshot := func(current decimal.Decimal) money.Amount {
+			cur := current.Round(2)
+			if cur.IsZero() {
+				return money.FromDecimal(cur)
+			}
+			deductAmt := cur.Mul(delta).Div(remaining).Round(2)
+			return money.FromDecimal(cur.Sub(deductAmt).Round(2))
+		}
+		item.SaleAmount = scaleSnapshot(item.SaleAmount.Decimal)
+		item.CostAmount = scaleSnapshot(item.CostAmount.Decimal)
+		item.ProfitAmount = scaleSnapshot(item.ProfitAmount.Decimal)
 		item.UpdatedAt = now
 		if nextCommission.LessThanOrEqual(decimal.Zero) {
 			item.Status = constants.AffiliateCommissionStatusRejected
@@ -299,6 +329,10 @@ func clampAffiliateRate(rate decimal.Decimal) decimal.Decimal {
 type commissionCalculation struct {
 	BaseAmount       decimal.Decimal
 	CommissionAmount decimal.Decimal
+	SaleAmount       decimal.Decimal
+	CostAmount       decimal.Decimal
+	ProfitAmount     decimal.Decimal
+	ProductSummary   string
 	// RatePercent 是按各订单项金额加权后的平均比例，用于佣金记录快照展示。
 	RatePercent decimal.Decimal
 }
@@ -436,4 +470,65 @@ func buildSplitCommissionType(sourceID uint) string {
 		return result[:20]
 	}
 	return result
+}
+
+// calculateAgentProfit 大代理利润分成：利润 = 实付（扣优惠券，会员/活动折扣已含在小计）− 成本快照。
+// 负利润分成记 0 但保留订单记录供代理查看。
+func calculateAgentProfit(order *orderdomain.Order, sharePercent decimal.Decimal) commissionCalculation {
+	result := commissionCalculation{RatePercent: clampAffiliateRate(sharePercent)}
+	if order == nil {
+		return result
+	}
+	targetOrders := order.Children
+	if len(targetOrders) == 0 {
+		targetOrders = []orderdomain.Order{*order}
+	}
+	sale := decimal.Zero
+	cost := decimal.Zero
+	titles := make([]string, 0)
+	seenTitle := make(map[string]struct{})
+	for _, current := range targetOrders {
+		for _, item := range current.Items {
+			payable := item.TotalPrice.Decimal.Sub(item.CouponDiscount.Decimal).Round(2)
+			if payable.LessThanOrEqual(decimal.Zero) {
+				continue
+			}
+			sale = sale.Add(payable)
+			qty := item.Quantity
+			if qty <= 0 {
+				qty = 1
+			}
+			cost = cost.Add(item.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(qty))))
+			title := pickTitle(item.TitleJSON)
+			if title != "" {
+				if _, ok := seenTitle[title]; !ok {
+					seenTitle[title] = struct{}{}
+					titles = append(titles, title)
+				}
+			}
+		}
+	}
+	result.SaleAmount = sale.Round(2)
+	result.CostAmount = cost.Round(2)
+	result.ProfitAmount = result.SaleAmount.Sub(result.CostAmount).Round(2)
+	result.BaseAmount = result.ProfitAmount
+	if result.ProfitAmount.GreaterThan(decimal.Zero) {
+		result.CommissionAmount = result.ProfitAmount.Mul(result.RatePercent).Div(decimal.NewFromInt(100)).Round(2)
+	}
+	result.ProductSummary = strings.Join(titles, "、")
+	if len([]rune(result.ProductSummary)) > 200 {
+		result.ProductSummary = string([]rune(result.ProductSummary)[:200])
+	}
+	return result
+}
+
+func pickTitle(titleJSON map[string]interface{}) string {
+	for _, key := range []string{"zh-CN", "zh-TW", "en-US", "zh", "en"} {
+		if v, ok := titleJSON[key]; ok {
+			if text, ok := v.(string); ok && strings.TrimSpace(text) != "" {
+				return strings.TrimSpace(text)
+			}
+		}
+	}
+	return ""
 }

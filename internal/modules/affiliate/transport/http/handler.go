@@ -25,6 +25,11 @@ type Service interface {
 	ListUserCommissions(userID uint, page, pageSize int, status string) ([]affiliatedomain.Commission, int64, error)
 	ListUserWithdraws(userID uint, page, pageSize int, status string) ([]affiliatedomain.WithdrawRequest, int64, error)
 	ApplyWithdraw(userID uint, input affiliateapp.WithdrawApplyInput) (*affiliatedomain.WithdrawRequest, error)
+	GetAgentDashboard(userID uint) (affiliateapp.AgentDashboard, error)
+	ListAgentLinks(userID uint) ([]affiliateapp.AgentLinkItem, error)
+	CreateAgentLink(userID uint, name string) (*affiliatedomain.Link, error)
+	SetAgentLinkStatus(userID, linkID uint, status string) error
+	ListAgentOrders(userID uint, page, pageSize int, status string) ([]affiliateapp.AgentOrderItem, int64, error)
 }
 
 type trackClickRequest struct {
@@ -213,4 +218,106 @@ func (h *Handler) ApplyAffiliateWithdraw(c *gin.Context) {
 		return
 	}
 	response.Success(c, affiliatepresenter.NewWithdraw(row))
+}
+
+type createAgentLinkRequest struct {
+	Name string `json:"name"`
+}
+
+type agentLinkStatusRequest struct {
+	Status string `json:"status" binding:"required"`
+}
+
+func respondAgentError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, affiliateapp.ErrNotOpened):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.forbidden", nil)
+	case errors.Is(err, affiliateapp.ErrNotFound):
+		ginutil.RespondError(c, response.CodeNotFound, "error.bad_request", nil)
+	case errors.Is(err, affiliateapp.ErrProfileStatusInvalid):
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+	default:
+		ginutil.RespondError(c, response.CodeInternal, "error.save_failed", err)
+	}
+}
+
+// GetAgentDashboard 大代理总览（非大代理返回 forbidden，成本数据不对普通用户开放）
+func (h *Handler) GetAgentDashboard(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	data, err := h.svc.GetAgentDashboard(uid)
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, data)
+}
+
+func (h *Handler) ListAgentLinks(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	rows, err := h.svc.ListAgentLinks(uid)
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, rows)
+}
+
+func (h *Handler) CreateAgentLink(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	var req createAgentLinkRequest
+	_ = c.ShouldBindJSON(&req)
+	link, err := h.svc.CreateAgentLink(uid, req.Name)
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, gin.H{
+		"id": link.ID, "name": link.Name, "code": link.Code, "status": link.Status,
+		"path": "/?aff=" + link.Code, "created_at": link.CreatedAt,
+	})
+}
+
+func (h *Handler) SetAgentLinkStatus(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	id, err := ginutil.ParseParamUint(c, "id")
+	if err != nil {
+		ginutil.RespondError(c, response.CodeBadRequest, "error.bad_request", nil)
+		return
+	}
+	var req agentLinkStatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ginutil.RespondBindError(c, err)
+		return
+	}
+	if err := h.svc.SetAgentLinkStatus(uid, id, req.Status); err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.Success(c, gin.H{"ok": true})
+}
+
+func (h *Handler) ListAgentOrders(c *gin.Context) {
+	uid, ok := ginutil.GetUserID(c)
+	if !ok {
+		return
+	}
+	page, pageSize := ginutil.ParsePagination(c)
+	rows, total, err := h.svc.ListAgentOrders(uid, page, pageSize, strings.TrimSpace(c.Query("status")))
+	if err != nil {
+		respondAgentError(c, err)
+		return
+	}
+	response.SuccessWithPage(c, rows, response.BuildPagination(page, pageSize, total))
 }

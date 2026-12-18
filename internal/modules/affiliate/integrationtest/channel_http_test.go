@@ -104,7 +104,7 @@ func setupChannelAffiliateHandlerTest(t *testing.T) (*gorm.DB, *httptest.Server)
 		&orderdomain.OrderItem{},
 		&fulfillmentdomain.Fulfillment{},
 		&affiliatedomain.Profile{},
-		&affiliatedomain.Click{},
+		&affiliatedomain.Click{}, &affiliatedomain.Link{},
 		&affiliatedomain.Commission{},
 		&affiliatedomain.WithdrawRequest{},
 	); err != nil {

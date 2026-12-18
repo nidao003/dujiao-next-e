@@ -32,6 +32,42 @@ const pagination = ref({
   total_page: 1,
 })
 
+const agentForm = reactive({ email: '', userId: '', share: '50', remark: '' })
+const openingAgent = ref(false)
+const openAgent = async () => {
+  openingAgent.value = true
+  try {
+    await adminAPI.openAffiliateAgent({
+      email: agentForm.email.trim() || undefined,
+      user_id: agentForm.userId.trim() ? Number(agentForm.userId) : undefined,
+      profit_share_percent: Number(agentForm.share) || 50,
+      remark: agentForm.remark.trim() || undefined,
+    })
+    notifySuccess(t('admin.affiliatesUsers.agent.openSuccess'))
+    agentForm.email = ''
+    agentForm.userId = ''
+    agentForm.remark = ''
+    await fetchRows(1)
+  } catch (err: any) {
+    notifyError(err?.message || t('admin.affiliatesUsers.agent.openFailed'))
+  } finally {
+    openingAgent.value = false
+  }
+}
+const editAgentShare = async (row: Record<string, unknown>) => {
+  const profileID = resolveProfileID(row)
+  const current = String((row?.profile as Record<string, unknown>)?.profit_share_percent || '50')
+  const value = window.prompt(t('admin.affiliatesUsers.agent.sharePrompt'), current)
+  if (value === null) return
+  try {
+    await adminAPI.updateAffiliateAgent(profileID, { profit_share_percent: Number(value) })
+    notifySuccess(t('admin.affiliatesUsers.agent.updateSuccess'))
+    await reloadCurrentPage()
+  } catch (err: any) {
+    notifyError(err?.message || t('admin.affiliatesUsers.agent.openFailed'))
+  }
+}
+
 const filters = reactive({
   keyword: '',
   code: '',
@@ -230,6 +266,17 @@ onMounted(() => {
     </div>
 
     <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <div class="mb-3 font-medium">{{ t('admin.affiliatesUsers.agent.title') }}</div>
+      <form class="flex flex-wrap items-center gap-3" @submit.prevent="openAgent">
+        <div class="w-full md:w-56"><Input v-model="agentForm.email" :placeholder="t('admin.affiliatesUsers.agent.email')" /></div>
+        <div class="w-full md:w-32"><Input v-model="agentForm.userId" :placeholder="t('admin.affiliatesUsers.agent.userId')" /></div>
+        <div class="w-full md:w-32"><Input v-model="agentForm.share" :placeholder="t('admin.affiliatesUsers.agent.share')" /></div>
+        <div class="w-full md:w-48"><Input v-model="agentForm.remark" :placeholder="t('admin.affiliatesUsers.agent.remark')" /></div>
+        <Button type="submit" size="sm" :disabled="openingAgent">{{ t('admin.affiliatesUsers.agent.open') }}</Button>
+      </form>
+    </div>
+
+    <div class="rounded-xl border border-border bg-card p-4 shadow-sm">
       <div class="flex flex-wrap items-center gap-3">
         <div class="w-full md:w-56">
           <Input v-model="filters.keyword" :placeholder="t('admin.affiliatesUsers.filters.keyword')" @update:modelValue="debouncedSearch" />
@@ -282,6 +329,7 @@ onMounted(() => {
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.id') }}</TableHead>
             <TableHead class="min-w-[160px] px-6 py-3">{{ t('admin.affiliatesUsers.table.user') }}</TableHead>
             <TableHead class="min-w-[140px] px-6 py-3">{{ t('admin.affiliatesUsers.table.code') }}</TableHead>
+            <TableHead class="min-w-[120px] px-6 py-3">{{ t('admin.affiliatesUsers.table.type') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.clicks') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.validOrders') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.conversionRate') }}</TableHead>
@@ -295,12 +343,12 @@ onMounted(() => {
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="13" class="p-0">
-              <TableSkeleton :columns="13" :rows="5" />
+            <TableCell :colspan="14" class="p-0">
+              <TableSkeleton :columns="14" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="rows.length === 0">
-            <TableCell colspan="13" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
+            <TableCell colspan="14" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="item in rows" :key="item?.profile?.id || item?.id" class="hover:bg-muted/30">
             <TableCell class="px-6 py-4">
@@ -333,6 +381,13 @@ onMounted(() => {
               <span class="break-all rounded-md border border-border bg-muted/30 px-2 py-1 font-mono text-xs text-foreground">
                 {{ item?.profile?.code || item?.profile?.affiliate_code || '-' }}
               </span>
+            </TableCell>
+            <TableCell class="min-w-[120px] px-6 py-4 text-xs">
+              <template v-if="item?.profile?.profile_type === 'agent'">
+                <span class="inline-flex rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-violet-700">{{ t('admin.affiliatesUsers.agent.badge') }} {{ item.profile.profit_share_percent }}%</span>
+                <Button size="sm" variant="outline" class="ml-2" @click="editAgentShare(item)">{{ t('admin.affiliatesUsers.agent.editShare') }}</Button>
+              </template>
+              <span v-else class="text-muted-foreground">{{ t('admin.affiliatesUsers.agent.standard') }}</span>
             </TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ClickCount', 'click_count') }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ValidOrderCount', 'valid_order_count') }}</TableCell>

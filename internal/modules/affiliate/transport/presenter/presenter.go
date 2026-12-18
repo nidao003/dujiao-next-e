@@ -10,19 +10,23 @@ import (
 
 // Profile 推广用户资料响应
 type Profile struct {
-	ID            uint      `json:"id"`
-	AffiliateCode string    `json:"code"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID                 uint         `json:"id"`
+	AffiliateCode      string       `json:"code"`
+	Status             string       `json:"status"`
+	ProfileType        string       `json:"profile_type"`
+	ProfitSharePercent money.Amount `json:"profit_share_percent"`
+	CreatedAt          time.Time    `json:"created_at"`
 }
 
 // NewProfile 从 affiliatedomain.Profile 构造响应
 func NewProfile(p *affiliatedomain.Profile) Profile {
 	return Profile{
-		ID:            p.ID,
-		AffiliateCode: p.AffiliateCode,
-		Status:        p.Status,
-		CreatedAt:     p.CreatedAt,
+		ID:                 p.ID,
+		AffiliateCode:      p.AffiliateCode,
+		Status:             p.Status,
+		ProfileType:        p.ProfileType,
+		ProfitSharePercent: p.ProfitSharePercent,
+		CreatedAt:          p.CreatedAt,
 	}
 	// 排除：UserID、User、UpdatedAt
 }
@@ -70,6 +74,9 @@ type Withdraw struct {
 	Account      string       `json:"account"`
 	Status       string       `json:"status"`
 	RejectReason string       `json:"reject_reason,omitempty"`
+	PayoutMethod string       `json:"payout_method,omitempty"`
+	PayoutNote   string       `json:"payout_note,omitempty"`
+	PaidAt       *time.Time   `json:"paid_at,omitempty"`
 	CreatedAt    time.Time    `json:"created_at"`
 }
 
@@ -82,6 +89,9 @@ func NewWithdraw(w *affiliatedomain.WithdrawRequest) Withdraw {
 		Account:      w.Account,
 		Status:       w.Status,
 		RejectReason: w.RejectReason,
+		PayoutMethod: w.PayoutMethod,
+		PayoutNote:   w.PayoutNote,
+		PaidAt:       w.PaidAt,
 		CreatedAt:    w.CreatedAt,
 	}
 	// 排除：AffiliateProfileID、ProcessedBy、ProcessedAt、UpdatedAt、关联

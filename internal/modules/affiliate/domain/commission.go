@@ -21,6 +21,12 @@ type Commission struct {
 	AvailableAt        *time.Time   `gorm:"index" json:"available_at,omitempty"`                                                                           // 转可提现时间
 	WithdrawRequestID  *uint        `gorm:"index" json:"withdraw_request_id,omitempty"`                                                                    // 关联提现申请
 	InvalidReason      string       `gorm:"type:varchar(255)" json:"invalid_reason"`                                                                       // 失效原因
+	AffiliateLinkID    *uint        `gorm:"index" json:"affiliate_link_id,omitempty"`                                                                      // 来源分享链接（大代理）
+	CommissionMode     string       `gorm:"type:varchar(20);not null;default:'amount';index" json:"commission_mode"`                                       // amount 按金额 / profit 按利润
+	SaleAmount         money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"sale_amount"`                                                      // 实付快照
+	CostAmount         money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"cost_amount"`                                                      // 成本快照
+	ProfitAmount       money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"profit_amount"`                                                    // 利润快照
+	ProductSummary     string       `gorm:"type:varchar(512)" json:"product_summary,omitempty"`                                                            // 商品摘要快照
 	CreatedAt          time.Time    `gorm:"index" json:"created_at"`                                                                                       // 创建时间
 	UpdatedAt          time.Time    `gorm:"index" json:"updated_at"`                                                                                       // 更新时间
 	DeletedAt          *time.Time   `gorm:"index" json:"-"`                                                                                                // 软删除时间

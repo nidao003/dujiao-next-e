@@ -169,6 +169,8 @@ export interface AffiliateProductRatesData {
 
 export interface AffiliateDashboardData {
     opened: boolean
+    profile_type?: string
+    profit_share_percent?: string
     affiliate_code: string
     // 推广账号状态：disabled 时推广不再产生佣金（旧后端无此字段，视为 active）
     status?: string
@@ -191,6 +193,57 @@ export interface AffiliateCommissionData {
     created_at: string
 }
 
+export interface AgentPeriodStats {
+    order_count: number
+    sale_amount: string
+    cost_amount: string
+    profit_amount: string
+    share_amount: string
+}
+
+export interface AgentLinkData {
+    id: number
+    name: string
+    code: string
+    status: string
+    path: string
+    click_count: number
+    order_count: number
+    sale_amount: string
+    profit_amount: string
+    share_amount: string
+    created_at: string
+}
+
+export interface AgentDashboardData {
+    is_agent: boolean
+    status: string
+    profit_share_percent: string
+    today: AgentPeriodStats
+    month: AgentPeriodStats
+    total: AgentPeriodStats
+    pending_commission: string
+    available_commission: string
+    withdrawn_commission: string
+    links: AgentLinkData[]
+}
+
+export interface AgentOrderData {
+    commission_id: number
+    order_id: number
+    order_no: string
+    product: string
+    sale_amount: string
+    cost_amount: string
+    profit_amount: string
+    share_percent: string
+    share_amount: string
+    link_id?: number
+    link_name?: string
+    status: string
+    created_at: string
+}
+
 export interface AffiliateWithdrawData {
     id: number
     amount: string
@@ -198,6 +251,9 @@ export interface AffiliateWithdrawData {
     account: string
     status: string
     reject_reason?: string
+    payout_method?: string
+    payout_note?: string
+    paid_at?: string
     created_at: string
 }
 

@@ -83,6 +83,8 @@ func BuiltinRoleSeeds() []RoleSeed {
 				{Object: "/admin/affiliates/users", Action: "GET"},
 				{Object: "/admin/affiliates/users/:id/status", Action: "PATCH"},
 				{Object: "/admin/affiliates/users/batch-status", Action: "PATCH"},
+				{Object: "/admin/affiliates/agents", Action: "POST"},
+				{Object: "/admin/affiliates/agents/:id", Action: "PATCH"},
 				// 会员等级管理
 				{Object: "/admin/member-levels", Action: "*"},
 				{Object: "/admin/member-levels/:id", Action: "*"},

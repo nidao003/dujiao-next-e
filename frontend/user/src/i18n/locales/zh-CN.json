@@ -646,6 +646,31 @@
         "withdrawChannelRequired": "请输入提现渠道",
         "withdrawAccountRequired": "请输入提现账号",
         "withdrawFailed": "提现申请提交失败，请稍后重试"
+      },
+      "agent": {
+        "title": "大代理中心",
+        "subtitle": "利润分成 {percent}% · 订单、成本与收入明细",
+        "today": "今日",
+        "month": "本月",
+        "total": "累计",
+        "orders": "订单",
+        "sale": "销售额",
+        "cost": "成本",
+        "profit": "利润",
+        "share": "应分成",
+        "linksTitle": "分享链接",
+        "linkNamePlaceholder": "链接备注，如渠道A",
+        "createLink": "新建链接",
+        "linkEmpty": "还没有分享链接，先新建一个",
+        "clicks": "点击",
+        "copy": "复制",
+        "enable": "启用",
+        "disable": "停用",
+        "ordersTitle": "订单明细",
+        "ordersEmpty": "暂无订单",
+        "product": "商品",
+        "sourceLink": "来源链接",
+        "payoutInfo": "线下打款：{method} {note} {time}"
       }
     },
     "reseller": {

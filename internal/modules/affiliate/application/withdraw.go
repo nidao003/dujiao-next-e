@@ -22,8 +22,15 @@ func (s *Service) ApplyWithdraw(userID uint, input WithdrawApplyInput) (*affilia
 	if err != nil {
 		return nil, err
 	}
+	// 大代理提现独立于自动分销开关；确认期/最低额/渠道仍沿用设置（7天/¥20）。
 	if !setting.Enabled {
-		return nil, ErrDisabled
+		profile, perr := s.repo.GetProfileByUserID(userID)
+		if perr != nil {
+			return nil, perr
+		}
+		if profile == nil || !profile.IsAgent() {
+			return nil, ErrDisabled
+		}
 	}
 
 	amount := input.Amount.Round(2)
@@ -139,7 +146,12 @@ func (s *Service) ApplyWithdraw(userID uint, input WithdrawApplyInput) (*affilia
 }
 
 // ReviewWithdraw 管理端审核提现申请
+// ReviewWithdraw 管理端审核提现：线下转账后标记已打款，记录方式/备注/时间，系统不自动打款。
 func (s *Service) ReviewWithdraw(adminID, withdrawID uint, action, rejectReason string) (*affiliatedomain.WithdrawRequest, error) {
+	return s.ReviewWithdrawWithPayout(adminID, withdrawID, action, rejectReason, "", "")
+}
+
+func (s *Service) ReviewWithdrawWithPayout(adminID, withdrawID uint, action, rejectReason, payoutMethod, payoutNote string) (*affiliatedomain.WithdrawRequest, error) {
 	if withdrawID == 0 || s.repo == nil {
 		return nil, ErrNotFound
 	}
@@ -186,6 +198,9 @@ func (s *Service) ReviewWithdraw(adminID, withdrawID uint, action, rejectReason 
 		} else {
 			req.Status = constants.AffiliateWithdrawStatusPaid
 			req.RejectReason = ""
+			req.PayoutMethod = strings.TrimSpace(payoutMethod)
+			req.PayoutNote = strings.TrimSpace(payoutNote)
+			req.PaidAt = &now
 			if err := repoTx.BatchUpdateCommissions(ids, map[string]interface{}{
 				"status":     constants.AffiliateCommissionStatusWithdrawn,
 				"updated_at": now,

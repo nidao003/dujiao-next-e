@@ -11,4 +11,10 @@ export const affiliateAPI = {
     withdraws: (params?: any) => userApi.get('/affiliate/withdraws', { params }),
     applyWithdraw: (data: AffiliateWithdrawApplyPayload) =>
         userApi.post('/affiliate/withdraws', data),
+    agentDashboard: () => userApi.get('/affiliate/agent/dashboard'),
+    agentLinks: () => userApi.get('/affiliate/agent/links'),
+    createAgentLink: (data: { name: string }) => userApi.post('/affiliate/agent/links', data),
+    setAgentLinkStatus: (id: number, data: { status: string }) =>
+        userApi.patch(`/affiliate/agent/links/${id}/status`, data),
+    agentOrders: (params?: any) => userApi.get('/affiliate/agent/orders', { params }),
 }

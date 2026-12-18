@@ -15,6 +15,11 @@ func RegisterUserRoutes(user gin.IRoutes, handler *Handler) {
 	user.GET("/affiliate/commissions", handler.ListAffiliateCommissions)
 	user.GET("/affiliate/withdraws", handler.ListAffiliateWithdraws)
 	user.POST("/affiliate/withdraws", handler.ApplyAffiliateWithdraw)
+	user.GET("/affiliate/agent/dashboard", handler.GetAgentDashboard)
+	user.GET("/affiliate/agent/links", handler.ListAgentLinks)
+	user.POST("/affiliate/agent/links", handler.CreateAgentLink)
+	user.PATCH("/affiliate/agent/links/:id/status", handler.SetAgentLinkStatus)
+	user.GET("/affiliate/agent/orders", handler.ListAgentOrders)
 }
 
 // RegisterAdminRoutes 注册后台推广用户管理路由。
@@ -22,6 +27,8 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.GET("/affiliates/users", handler.ListAffiliateUsers)
 	admin.PATCH("/affiliates/users/:id/status", handler.UpdateAffiliateUserStatus)
 	admin.PATCH("/affiliates/users/batch-status", handler.BatchUpdateAffiliateUserStatus)
+	admin.POST("/affiliates/agents", handler.OpenAgent)
+	admin.PATCH("/affiliates/agents/:id", handler.UpdateAgent)
 }
 
 // RegisterAdminFinanceRoutes 注册后台推广财务审核路由（需支付合规）。
