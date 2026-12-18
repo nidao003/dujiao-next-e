@@ -16,8 +16,6 @@ concurrency:
 jobs:
   sync:
     name: Sync with Upstream
-    # 私有发布仓库只接收 prod 镜像，不得直接合入上游 main。
-    if: github.repository == 'nidao003/dujiao-next-e'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
