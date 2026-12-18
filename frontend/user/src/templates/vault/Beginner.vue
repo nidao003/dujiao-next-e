@@ -211,22 +211,22 @@
         <h2 class="mt-5 text-[26px] font-extrabold leading-snug">{{ t('vault.beginner.doneTitle') }}</h2>
         <p class="mx-auto mt-2 max-w-[52ch] text-[15px] leading-relaxed text-muted-foreground">{{ t('vault.beginner.doneDesc') }}</p>
         <div class="mt-7 grid grid-cols-2 gap-3">
-          <a href="/redeem" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-white transition hover:bg-[color:var(--teal-strong)]">
+          <a href="/redeem" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-white transition hover:bg-[color:var(--teal-strong)]">
             <TicketCheck class="h-5 w-5" /> {{ t('vault.beginner.doneRedeem') }}
           </a>
-          <a href="/sms" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
+          <a href="/sms" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
             <MessageSquareText class="h-5 w-5" /> {{ t('vault.beginner.doneSms') }}
           </a>
-          <a href="/ip-check" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
+          <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
             <Globe class="h-5 w-5" /> {{ t('vault.beginner.doneIp') }}
           </a>
-          <RouterLink to="/blog" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
+          <a href="/blog" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--teal)] px-4 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)]">
             <Newspaper class="h-5 w-5" /> {{ t('vault.beginner.doneBlog') }}
-          </RouterLink>
+          </a>
         </div>
-        <RouterLink to="/" class="mt-5 inline-block text-[15px] font-bold text-[color:var(--teal-strong)] underline-offset-4 hover:underline">
+        <a href="/" target="_blank" rel="noopener noreferrer" class="mt-5 inline-block text-[15px] font-bold text-[color:var(--teal-strong)] underline-offset-4 hover:underline">
           {{ t('vault.beginner.doneHome') }}
-        </RouterLink>
+        </a>
       </section>
 
       <!-- 底部导航：返回 / 继续 -->
