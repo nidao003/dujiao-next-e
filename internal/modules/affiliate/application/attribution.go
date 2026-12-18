@@ -227,7 +227,12 @@ func (s *Service) BindInvite(userID uint, rawCode, rawVisitorKey string) (*affil
 }
 
 // agentAncestors 两层口径：仅直属上级是大代理时计提，不做更深递归。
-func (s *Service) agentAncestors(fromUserID uint) ([]*affiliatedomain.Profile, error) {
+type agentAncestor struct {
+	profile *affiliatedomain.Profile
+	linkID  *uint // 子代理绑定时使用的分享链接
+}
+
+func (s *Service) agentAncestors(fromUserID uint) ([]agentAncestor, error) {
 	invite, err := s.repo.GetInviteByUserID(fromUserID)
 	if err != nil || invite == nil {
 		return nil, err
@@ -236,5 +241,5 @@ func (s *Service) agentAncestors(fromUserID uint) ([]*affiliatedomain.Profile, e
 	if err != nil || inviter == nil || !inviter.IsAgent() {
 		return nil, err
 	}
-	return []*affiliatedomain.Profile{inviter}, nil
+	return []agentAncestor{{profile: inviter, linkID: invite.InviterLinkID}}, nil
 }

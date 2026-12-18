@@ -85,7 +85,8 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	if err != nil {
 		return err
 	}
-	for _, agent := range ancestors {
+	for _, ancestor := range ancestors {
+		agent := ancestor.profile
 		if agent.ID == profile.ID {
 			continue // 直推已计提，防双计
 		}
@@ -116,7 +117,7 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 		}
 		sourceProfileID := profile.ID
 		if err := s.createCommissionRecord(order, agent, calculation, constants.AffiliateCommissionTypeAgentSub,
-			constants.AffiliateCommissionSourceSub, &sourceProfileID, nil, constants.AffiliateCommissionModeProfit, setting.ConfirmDays); err != nil {
+			constants.AffiliateCommissionSourceSub, &sourceProfileID, ancestor.linkID, constants.AffiliateCommissionModeProfit, setting.ConfirmDays); err != nil {
 			return err
 		}
 	}

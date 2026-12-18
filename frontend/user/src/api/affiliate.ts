@@ -12,8 +12,11 @@ export const affiliateAPI = {
     applyWithdraw: (data: AffiliateWithdrawApplyPayload) =>
         userApi.post('/affiliate/withdraws', data),
     agentDashboard: () => userApi.get('/affiliate/agent/dashboard'),
-    agentLinks: () => userApi.get('/affiliate/agent/links'),
-    createAgentLink: (data: { name: string }) => userApi.post('/affiliate/agent/links', data),
+    agentLinks: (params?: any) => userApi.get('/affiliate/agent/links', { params }),
+    createAgentLink: (data: { name: string; code?: string }) => userApi.post('/affiliate/agent/links', data),
+    updateAgentLink: (id: number, data: { name: string; code?: string }) =>
+        userApi.patch(`/affiliate/agent/links/${id}`, data),
+    deleteAgentLink: (id: number) => userApi.delete(`/affiliate/agent/links/${id}`),
     setAgentLinkStatus: (id: number, data: { status: string }) =>
         userApi.patch(`/affiliate/agent/links/${id}/status`, data),
     agentOrders: (params?: any) => userApi.get('/affiliate/agent/orders', { params }),

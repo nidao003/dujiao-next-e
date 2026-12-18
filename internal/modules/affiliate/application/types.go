@@ -132,6 +132,7 @@ type AgentLinkItem struct {
 	Status       string       `json:"status"`
 	Path         string       `json:"path"`
 	ClickCount   int64        `json:"click_count"`
+	InviteCount  int64        `json:"invite_count"`
 	OrderCount   int64        `json:"order_count"`
 	SaleAmount   money.Amount `json:"sale_amount"`
 	ProfitAmount money.Amount `json:"profit_amount"`
@@ -152,6 +153,7 @@ type AgentOrderItem struct {
 	ShareAmount  money.Amount `json:"share_amount"`
 	LinkID       *uint        `json:"link_id,omitempty"`
 	LinkName     string       `json:"link_name,omitempty"`
+	LinkCode     string       `json:"link_code,omitempty"`
 	SourceType   string       `json:"source_type"` // direct 直推 / sub 子代理
 	SourceName   string       `json:"source_name,omitempty"`
 	Status       string       `json:"status"`
@@ -168,6 +170,8 @@ type AgentSubAgentItem struct {
 	IsSubAgent    bool         `json:"is_sub_agent"`
 	ProfileType   string       `json:"profile_type,omitempty"`
 	AffiliateCode string       `json:"affiliate_code,omitempty"`
+	LinkName      string       `json:"link_name,omitempty"` // 绑定来源链接备注名
+	LinkCode      string       `json:"link_code,omitempty"` // 绑定来源链接代码
 	JoinedAt      time.Time    `json:"joined_at"`
 	InviteCount   int64        `json:"invite_count"` // 其邀请人数
 	OrderCount    int64        `json:"order_count"`
