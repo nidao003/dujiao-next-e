@@ -1,10 +1,10 @@
 <template>
+  <!-- 列表行（对齐 classic 列表行结构）：图 / 标题+一行状态 / 价格 / 购物车图标，不堆徽标 -->
   <RouterLink
     :to="`/products/${product.slug}`"
-    class="group flex items-center gap-3 rounded-xl border bg-card p-2.5 transition hover:border-hairline-strong hover:shadow-[var(--shadow-sm)] sm:gap-3.5 sm:p-3"
-    :class="{ 'opacity-[0.74]': soldOut }"
+    class="group flex items-center gap-3 rounded-2xl border bg-card p-2.5 transition hover:border-hairline-strong hover:shadow-[var(--shadow-sm)] sm:gap-3.5 sm:p-3"
+    :class="{ 'opacity-60': soldOut }"
   >
-    <!-- Thumbnail -->
     <span
       class="relative grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-[18px] sm:h-16 sm:w-16"
       :class="coverClass"
@@ -14,64 +14,47 @@
       <span v-if="soldOut" class="absolute inset-0 grid place-items-center bg-black/55 text-[10px] font-bold text-white">{{ t('products.stockStatus.outOfStock') }}</span>
     </span>
 
-    <!-- Info -->
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <div class="flex min-w-0 items-center gap-1.5">
-        <span v-if="categoryName" class="hidden max-w-[88px] flex-none truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:inline">{{ categoryName }}</span>
-        <span v-if="categoryName" class="hidden flex-none text-muted-foreground/40 sm:inline">·</span>
-        <h3 class="truncate text-sm font-bold text-foreground">{{ title }}</h3>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="stockPill.tone">
-          <component :is="stockPill.icon" class="h-3 w-3" />
-          {{ stockPill.label }}
-        </span>
-        <span class="inline-flex items-center gap-1 rounded-full bg-[color:var(--teal-soft)] px-2 py-0.5 text-[11px] font-semibold text-[color:var(--teal-strong)]">
-          <component :is="product.fulfillment_type === 'auto' ? Zap : Pencil" class="h-3 w-3" />
+      <h3 class="line-clamp-2 text-sm font-bold leading-snug text-foreground">{{ title }}</h3>
+      <!-- 一行状态：⚡自动交付 + 至多一个小字（促销标记 > 首个 tag > 库存紧张） -->
+      <div class="flex min-w-0 items-center gap-x-2 text-xs text-muted-foreground">
+        <span class="inline-flex shrink-0 items-center gap-1">
+          <Zap v-if="product.fulfillment_type === 'auto'" class="h-3 w-3 fill-current text-[color:var(--teal)]" aria-hidden="true" />
+          <Clock v-else class="h-3 w-3 text-[color:var(--gold-strong)]" aria-hidden="true" />
           {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
         </span>
-        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="product.purchase_type === 'guest' ? 'bg-[color:var(--gold-soft)] text-[color:var(--gold-strong)]' : 'bg-[color:var(--teal-soft)] text-[color:var(--teal-strong)]'">
-          <component :is="product.purchase_type === 'guest' ? UserPlus : Lock" class="h-3 w-3" />
-          {{ getPurchaseTypeLabel(product.purchase_type) }}
-        </span>
-        <span v-if="priceSignal" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="priceSignal.tone">{{ priceSignal.label }}</span>
-        <template v-if="!soldOut && product.tags && product.tags.length">
-          <span v-for="(tag, i) in product.tags.slice(0, 2)" :key="i" class="inline-flex max-w-[120px] items-center truncate rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{{ tag }}</span>
-        </template>
+        <span v-if="flagLabel" class="shrink-0 rounded-md bg-[color:var(--red-soft)] px-1.5 font-semibold leading-5 text-[color:var(--ink)]">{{ flagLabel }}</span>
+        <span v-else-if="firstTag" class="min-w-0 truncate rounded-md bg-secondary px-1.5 leading-5">{{ firstTag }}</span>
+        <span v-else-if="product.stock_status === 'low_stock'" class="shrink-0 font-semibold text-[color:var(--gold-strong)]">{{ getStockStatusLabel(product) }}</span>
       </div>
     </div>
 
-    <!-- Price + actions -->
+    <!-- 价格与购买分列、互不遮挡：原价小字在上，金额+币种小字在下 -->
     <div class="flex flex-none items-center gap-2 sm:gap-3">
-      <div class="text-right">
-        <template v-if="exclusivePrice !== null">
-          <span class="block text-sm font-extrabold tabular-nums text-[color:var(--gold-strong)] sm:text-base">{{ formatPrice(exclusivePrice, siteCurrency) }}</span>
-          <span class="block text-[11px] font-semibold text-muted-foreground line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
-        </template>
-        <template v-else-if="promo">
-          <span class="block text-sm font-extrabold tabular-nums text-primary sm:text-base">{{ formatPrice(getPromotionPriceAmount(product), siteCurrency) }}</span>
-          <span class="block text-[11px] font-semibold text-muted-foreground line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
-        </template>
-        <span v-else class="block text-sm font-extrabold tabular-nums text-foreground sm:text-base">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
+      <div class="flex flex-col items-end tabular-nums">
+        <span v-if="price.discounted" class="text-[11px] leading-tight text-muted-foreground line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
+        <span class="flex items-baseline gap-1 whitespace-nowrap" :class="price.tone">
+          <b class="text-base font-extrabold leading-tight tracking-tight sm:text-lg">{{ formatPrice(price.amount, '') }}</b>
+          <span v-if="siteCurrency" class="text-[11px] font-semibold text-muted-foreground">{{ siteCurrency }}</span>
+        </span>
       </div>
       <button
-        v-if="!soldOut"
         type="button"
-        class="grid h-9 w-9 flex-none place-items-center rounded-full bg-primary text-white transition hover:bg-primary/90"
+        class="grid h-9 w-9 flex-none place-items-center rounded-full bg-[color:var(--teal-soft)] text-[color:var(--teal-strong)] transition hover:bg-[color:var(--teal)] hover:text-[color:var(--on-teal)] disabled:pointer-events-none disabled:opacity-40"
         :aria-label="t('products.quickBuyAria')"
+        :disabled="soldOut"
         @click.prevent.stop="$emit('quickBuy', product)"
       >
         <ShoppingCart class="h-4 w-4" />
       </button>
-      <ChevronRight class="hidden h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground sm:block" />
     </div>
   </RouterLink>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlarmClock, ChevronRight, Lock, Package, Pencil, ShoppingCart, UserPlus, XCircle, Zap } from 'lucide-vue-next'
+import { Clock, Package, ShoppingCart, Zap } from 'lucide-vue-next'
 import { getFirstImageUrl, getImageUrl } from '../../../utils/image'
 import { useLocalized, useProductLabels } from '../../../composables/useProduct'
 
@@ -82,7 +65,7 @@ defineEmits<{ quickBuy: [product: any] }>()
 const { t } = useI18n()
 const { getLocalizedText, siteCurrency, formatPrice } = useLocalized()
 const {
-  getStockStatusLabel, getPurchaseTypeLabel, getFulfillmentTypeLabel,
+  getStockStatusLabel, getFulfillmentTypeLabel,
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
@@ -97,10 +80,12 @@ const covers = [
 const coverClass = computed(() => covers[(props.index ?? 0) % covers.length])
 
 const title = computed(() => getLocalizedText(props.product?.title))
-const categoryName = computed(() => getLocalizedText(props.product?.category?.name))
 const soldOut = computed(() => isSoldOut(props.product))
-const promo = computed(() => hasPromotionPrice(props.product))
 const exclusivePrice = computed(() => getCardExclusivePrice(props.product))
+const firstTag = computed(() => {
+  const tag = (props.product?.tags || [])[0]
+  return typeof tag === 'string' && tag.trim() ? tag.trim() : ''
+})
 
 const imageErrored = ref(false)
 const coverImage = computed(() => {
@@ -111,21 +96,25 @@ const coverImage = computed(() => {
   return icon ? getImageUrl(icon) : ''
 })
 
-const stockPill = computed<{ tone: string; icon: Component; label: string }>(() => {
-  if (soldOut.value) {
-    return { tone: 'bg-secondary text-muted-foreground', icon: XCircle, label: t('products.stockStatus.outOfStock') }
+const price = computed(() => {
+  const p = props.product
+  if (exclusivePrice.value !== null) {
+    return { amount: exclusivePrice.value, discounted: true, tone: 'text-[color:var(--gold-strong)]' }
   }
-  if (props.product?.stock_status === 'low_stock') {
-    return { tone: 'bg-[color:var(--gold-soft)] text-[color:var(--gold-strong)]', icon: AlarmClock, label: getStockStatusLabel(props.product) }
+  if (hasPromotionPrice(p)) {
+    return { amount: getPromotionPriceAmount(p), discounted: true, tone: 'text-primary' }
   }
-  return { tone: 'bg-[color:var(--teal-soft)] text-[color:var(--teal-strong)]', icon: Zap, label: getStockStatusLabel(props.product) }
+  return { amount: p.price_amount, discounted: false, tone: soldOut.value ? 'text-muted-foreground' : 'text-foreground' }
 })
 
-// 价签徽章：促销 / 批发 / 活动（与卡片模式一致）
-const priceSignal = computed<{ tone: string; label: string } | null>(() => {
-  if (promo.value) return { tone: 'bg-primary/10 text-primary', label: t('products.promotionTag') }
-  if (hasWholesalePrices(props.product)) return { tone: 'bg-[color:var(--teal-soft)] text-[color:var(--teal-strong)]', label: t('products.wholesaleTag') }
-  if (hasPromotionRules(props.product)) return { tone: 'bg-[color:var(--gold-soft)] text-[color:var(--gold-strong)]', label: t('products.promotionBadge') }
-  return null
+// 价签标记择一（对齐 classic 优先级）
+const flagLabel = computed<string>(() => {
+  const p = props.product
+  if (soldOut.value) return ''
+  if (exclusivePrice.value !== null) return t('products.memberPriceTag')
+  if (hasPromotionPrice(p)) return t('products.promotionTag')
+  if (hasWholesalePrices(p)) return t('products.wholesaleTag')
+  if (hasPromotionRules(p)) return t('products.promotionBadge')
+  return ''
 })
 </script>
