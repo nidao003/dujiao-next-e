@@ -12,7 +12,6 @@
     >
       <img v-if="coverImage" :src="coverImage" :alt="title" loading="lazy" class="absolute inset-0 h-full w-full object-contain" @error="imageErrored = true" />
       <Package v-else class="relative z-[1] text-white" :class="lead ? 'h-20 w-20' : 'h-12 w-12'" />
-      <PawPrint class="absolute -bottom-2 -right-2 z-[1] h-12 w-12 rotate-[-14deg] text-white/25" aria-hidden="true" />
       <!-- 封面左上角只放一个最重要的标记：售罄 > 会员价 > 促销 > 批发 > 活动 -->
       <span v-if="flag" class="absolute left-2 top-2 z-[2] rounded-full px-2 text-[11px] font-bold leading-[22px]" :class="flag.tone">{{ flag.label }}</span>
     </span>
@@ -74,7 +73,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Clock, Package, PawPrint, ShoppingCart, Zap } from 'lucide-vue-next'
+import { Clock, Package, ShoppingCart, Zap } from 'lucide-vue-next'
 import { getFirstImageUrl, getImageUrl } from '../../../utils/image'
 import { useLocalized, useProductLabels } from '../../../composables/useProduct'
 

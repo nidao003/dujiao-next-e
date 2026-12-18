@@ -36,16 +36,16 @@
 body.vault-tokens {
   --font-head: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* 奶油底 + 暖墨字 */
-  --bg: #fff8ee;
-  --bg-warm: #fdebd8;
+  /* 浅白底 + 墨青字（蜜桃只作小点缀，避免奶油底刺眼） */
+  --bg: #fafaf7;
+  --bg-warm: #f4f2ec;
   --surface: #ffffff;
-  --surface-2: #fff1e0;
+  --surface-2: #f7f5f0;
   --ink: #173a37;
   --ink-2: #5b4a3f;
   --ink-3: #7a675a;
-  --border: #f0dfc8;
-  --border-strong: #e2c9a8;
+  --border: #ece7dd;
+  --border-strong: #ddd5c6;
 
   /* --teal = 深青主色/CTA；--red/--gold/--plum 旧令牌名保留，值改为蜜桃/杏色点缀 */
   --red: #ffb59e;
@@ -75,9 +75,9 @@ body.vault-tokens {
   --r-xl: 36px;
   --r-pill: 999px;
 
-  --shadow-sm: 0 2px 8px -3px rgba(122, 63, 38, 0.16);
-  --shadow: 0 14px 30px -18px rgba(122, 63, 38, 0.3);
-  --shadow-lg: 0 26px 50px -24px rgba(122, 63, 38, 0.34);
+  --shadow-sm: 0 2px 8px -3px rgba(23, 58, 55, 0.1);
+  --shadow: 0 14px 30px -18px rgba(23, 58, 55, 0.18);
+  --shadow-lg: 0 26px 50px -24px rgba(23, 58, 55, 0.22);
   --ring: 0 0 0 4px rgba(15, 118, 110, 0.25);
 
   --gap-block: 56px;
