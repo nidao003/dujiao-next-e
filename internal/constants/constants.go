@@ -13,6 +13,18 @@ const (
 	OrderStatusRefunded           = "refunded"
 )
 
+// OrderStatusEmailAllowed 订单状态邮件白名单(2026-12-19 道哥定):
+// 只发订单交付与退款邮件; 已付款/履约中/取消等状态不发, 省邮件额度。
+// 验证码与钱包充值退款邮件走各自通道, 不在此判定内, 保持打开。
+func OrderStatusEmailAllowed(status string) bool {
+	switch status {
+	case OrderStatusDelivered, OrderStatusCompleted,
+		OrderStatusRefunded, OrderStatusPartiallyRefunded:
+		return true
+	}
+	return false
+}
+
 // 订单退款常量
 
 const (

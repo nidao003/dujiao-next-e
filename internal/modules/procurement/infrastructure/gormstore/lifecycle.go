@@ -166,6 +166,10 @@ func (l *Lifecycle) EnqueueStatusEmail(orderID uint, status string) (bool, error
 	if l.queue == nil || orderID == 0 {
 		return true, nil
 	}
+	// 邮件白名单(2026-12-19): 已付款等非交付/退款状态不入队。
+	if !constants.OrderStatusEmailAllowed(strings.TrimSpace(status)) {
+		return true, nil
+	}
 	if l.settings != nil {
 		smtpSetting, err := l.settings.GetSMTPSetting(l.defaultEmailConfig)
 		if err != nil {

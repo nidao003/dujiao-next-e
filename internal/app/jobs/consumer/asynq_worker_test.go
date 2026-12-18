@@ -336,7 +336,7 @@ func TestHandleOrderStatusEmailSkipsNonRetryableEmailErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			order := &orderdomain.Order{ID: 1, OrderNo: "DJ-ORDER-001", GuestEmail: tc.email, GuestLocale: "zh-CN", Currency: "CNY"}
-			task, err := queue.NewOrderStatusEmailTask(queue.OrderStatusEmailPayload{OrderID: order.ID, Status: "paid"})
+			task, err := queue.NewOrderStatusEmailTask(queue.OrderStatusEmailPayload{OrderID: order.ID, Status: "delivered"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -350,10 +350,27 @@ func TestHandleOrderStatusEmailSkipsNonRetryableEmailErrors(t *testing.T) {
 			} else if err != nil {
 				t.Fatalf("expected nil error, got %v", err)
 			}
-			if sender.calls != 1 || sender.to != tc.email || sender.input.OrderNo != order.OrderNo || sender.input.Status != "paid" {
+			if sender.calls != 1 || sender.to != tc.email || sender.input.OrderNo != order.OrderNo || sender.input.Status != "delivered" {
 				t.Fatalf("unexpected send: %+v", sender)
 			}
 		})
+	}
+}
+
+// 已付款邮件已关闭(2026-12-19): paid 状态任务直接跳过, 零发送。
+func TestHandleOrderStatusEmailSkipsPaid(t *testing.T) {
+	order := &orderdomain.Order{ID: 1, OrderNo: "DJ-ORDER-001", GuestEmail: "buyer@example.com", GuestLocale: "zh-CN", Currency: "CNY"}
+	task, err := queue.NewOrderStatusEmailTask(queue.OrderStatusEmailPayload{OrderID: order.ID, Status: "paid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := &orderStatusEmailSenderStub{}
+	worker := &Consumer{Container: &container.Container{}, orderReader: orderStatusEmailWorkerOrderRepoStub{order: order}, emailSender: sender}
+	if err := worker.handleOrderStatusEmail(context.Background(), task); err != nil {
+		t.Fatalf("expected nil error, got %v", err)
+	}
+	if sender.calls != 0 {
+		t.Fatalf("paid 邮件不应发送, calls=%d", sender.calls)
 	}
 }
 

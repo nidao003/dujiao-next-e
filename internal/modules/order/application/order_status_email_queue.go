@@ -3,6 +3,7 @@ package application
 import (
 	"strings"
 
+	"github.com/dujiao-next/internal/constants"
 	ordercontract "github.com/dujiao-next/internal/modules/order/contract"
 	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 
@@ -25,6 +26,10 @@ func EnqueueStatusEmailTaskIfEligible(
 	status string,
 ) (skipped bool, err error) {
 	if queueClient == nil || orderID == 0 {
+		return true, nil
+	}
+	// 邮件白名单(2026-12-19): 已付款等非交付/退款状态不入队。
+	if !constants.OrderStatusEmailAllowed(strings.TrimSpace(status)) {
 		return true, nil
 	}
 	if settingService != nil {
