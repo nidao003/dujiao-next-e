@@ -287,6 +287,12 @@ const router = createRouter({
             component: templateView('BlogDetail', () => import('../views/BlogDetail.vue')),
         },
         {
+            // 新手模式向导仅 vault 模板（订订猫）有页面，classic 回落 404，不影响充鸭鸭
+            path: '/beginner',
+            name: 'beginner',
+            component: templateView('Beginner', () => import('../views/NotFound.vue')),
+        },
+        {
             path: '/notice',
             name: 'notice',
             component: templateView('Notice', noticeViewLoader),
