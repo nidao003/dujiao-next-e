@@ -1,12 +1,9 @@
 package apicredentialhttp
 
 import (
-	"errors"
-
 	apicredentialdomain "github.com/dujiao-next/internal/modules/apicredential/domain"
 
 	"github.com/dujiao-next/internal/constants"
-	apicredentialcontract "github.com/dujiao-next/internal/modules/apicredential/contract"
 	"github.com/dujiao-next/internal/platform/http/ginutil"
 	"github.com/dujiao-next/internal/platform/http/response"
 
@@ -43,11 +40,12 @@ func (h *UserHandler) GetMyApiCredential(c *gin.Context) {
 	}
 
 	if cred == nil {
-		response.Success(c, gin.H{"status": "none"})
+		response.Success(c, gin.H{"status": "none", "closed": true})
 		return
 	}
 
 	result := gin.H{
+		"closed":     true,
 		"id":         cred.ID,
 		"status":     cred.Status,
 		"is_active":  cred.IsActive,
@@ -71,55 +69,23 @@ func (h *UserHandler) GetMyApiCredential(c *gin.Context) {
 	response.Success(c, result)
 }
 
-// ApplyApiCredential 申请 API 对接权限
+// 用户侧 API 申请已关闭（2026-12-18 道哥定：不开放 API）。
+// 申请/重新生成/启停一律拒绝；管理员接口与系统内部接口不受影响。
+
+// ApplyApiCredential 申请 API 对接权限（已关闭）
 func (h *UserHandler) ApplyApiCredential(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
-	if !ok {
+	if _, ok := ginutil.GetUserID(c); !ok {
 		return
 	}
-
-	cred, err := h.service.Apply(userID)
-	if err != nil {
-		switch {
-		case errors.Is(err, apicredentialcontract.ErrExists):
-			ginutil.RespondErrorWithMsg(c, response.CodeBadRequest, "API credential already exists", nil)
-		case errors.Is(err, apicredentialcontract.ErrPendingExist):
-			ginutil.RespondErrorWithMsg(c, response.CodeBadRequest, "Application is pending review", nil)
-		default:
-			ginutil.RespondError(c, response.CodeInternal, "error.api_credential_apply_failed", err)
-		}
-		return
-	}
-
-	response.Success(c, gin.H{
-		"id":     cred.ID,
-		"status": cred.Status,
-	})
+	ginutil.RespondError(c, response.CodeForbidden, "error.api_credential_closed", nil)
 }
 
-// RegenerateMyApiCredential 重新生成 Secret
+// RegenerateMyApiCredential 重新生成 Secret（已关闭）
 func (h *UserHandler) RegenerateMyApiCredential(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
-	if !ok {
+	if _, ok := ginutil.GetUserID(c); !ok {
 		return
 	}
-
-	newSecret, err := h.service.RegenerateByUserID(userID)
-	if err != nil {
-		switch {
-		case errors.Is(err, apicredentialcontract.ErrNotFound):
-			ginutil.RespondError(c, response.CodeNotFound, "error.api_credential_not_found", nil)
-		case errors.Is(err, apicredentialcontract.ErrNotApproved):
-			ginutil.RespondErrorWithMsg(c, response.CodeBadRequest, "API credential is not approved", nil)
-		default:
-			ginutil.RespondError(c, response.CodeInternal, "error.api_credential_regenerate_failed", err)
-		}
-		return
-	}
-
-	response.Success(c, gin.H{
-		"api_secret": newSecret,
-	})
+	ginutil.RespondError(c, response.CodeForbidden, "error.api_credential_closed", nil)
 }
 
 // UpdateMyApiCredentialStatusRequest 更新凭证状态请求
@@ -127,30 +93,10 @@ type UpdateMyApiCredentialStatusRequest struct {
 	IsActive bool `json:"is_active"`
 }
 
-// UpdateMyApiCredentialStatus 启用/禁用自己的凭证
+// UpdateMyApiCredentialStatus 启用/禁用自己的凭证（已关闭）
 func (h *UserHandler) UpdateMyApiCredentialStatus(c *gin.Context) {
-	userID, ok := ginutil.GetUserID(c)
-	if !ok {
+	if _, ok := ginutil.GetUserID(c); !ok {
 		return
 	}
-
-	var req UpdateMyApiCredentialStatusRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		ginutil.RespondBindError(c, err)
-		return
-	}
-
-	if err := h.service.SetActiveByUserID(userID, req.IsActive); err != nil {
-		switch {
-		case errors.Is(err, apicredentialcontract.ErrNotFound):
-			ginutil.RespondError(c, response.CodeNotFound, "error.api_credential_not_found", nil)
-		case errors.Is(err, apicredentialcontract.ErrNotApproved):
-			ginutil.RespondErrorWithMsg(c, response.CodeBadRequest, "API credential is not approved", nil)
-		default:
-			ginutil.RespondError(c, response.CodeInternal, "error.api_credential_update_failed", err)
-		}
-		return
-	}
-
-	response.Success(c, gin.H{"updated": true})
+	ginutil.RespondError(c, response.CodeForbidden, "error.api_credential_closed", nil)
 }

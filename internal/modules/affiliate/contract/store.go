@@ -105,6 +105,12 @@ type ProfileOrderAggregate struct {
 	ProfitAmount decimal.Decimal
 }
 
+// UserOrderAggregate 账号本人消费汇总（已付款订单）。
+type UserOrderAggregate struct {
+	OrderCount int64
+	SaleAmount decimal.Decimal
+}
+
 type ProfileStatsAggregate struct {
 	ClickCount          int64
 	ValidOrderCount     int64
@@ -170,4 +176,5 @@ type Store interface {
 	ListProfilesByUserIDs(userIDs []uint) ([]domain.Profile, error)
 	GetAgentSubSourceStatsBatch(agentProfileID uint) (map[uint]SubSourceAggregate, error)
 	GetProfileOrderStatsBatch(profileIDs []uint) (map[uint]ProfileOrderAggregate, error)
+	GetUserOrderStatsBatch(userIDs []uint) (map[uint]UserOrderAggregate, error)
 }

@@ -255,19 +255,28 @@ export interface AgentSubAgentItemData {
     is_sub_agent: boolean
     profile_type?: string
     affiliate_code?: string
+    link_id?: number
     link_name?: string
     link_code?: string
     joined_at: string
+    registered_at: string
     invite_count: number
+    own_order_count: number
+    own_sale_amount: string
     order_count: number
     sale_amount: string
     profit_amount: string
     share_amount: string
+    children?: AgentSubAgentItemData[]
 }
 
 export interface AgentSubAgentsData {
+    link_id?: number
+    link_name?: string
+    link_code?: string
     sub_agent_count: number
     invitee_count: number
+    child_count: number
     order_count: number
     sale_amount: string
     profit_amount: string

@@ -14,6 +14,7 @@ export function filterVisiblePersonalSections<T extends { key: string }>(
   options: { isResellerTenant: boolean; canAccessResellerConsole: boolean; isAgent?: boolean },
 ): T[] {
   return items.filter((item) => {
+    if (item.key === 'api') return false // 用户侧 API 申请已关闭，不开放入口
     if (item.key === 'reseller') return options.canAccessResellerConsole
     if (item.key === 'affiliate') return isAffiliateAvailableOnSite(options.isResellerTenant)
     if (item.key === 'agent') return !!options.isAgent && isAffiliateAvailableOnSite(options.isResellerTenant)

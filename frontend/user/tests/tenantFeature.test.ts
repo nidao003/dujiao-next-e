@@ -9,6 +9,7 @@ const sections = [
   { key: 'agent' },
   { key: 'reseller' },
   { key: 'wallet' },
+  { key: 'api' },
 ]
 
 test('main site exposes affiliate entry and reseller console for reseller owners', () => {
@@ -54,4 +55,13 @@ test('agent center entry only for agent accounts', () => {
     isAgent: false,
   })
   assert.equal(normal.some((item) => item.key === 'agent'), false)
+})
+
+test('api entry is closed for everyone', () => {
+  const visible = filterVisiblePersonalSections(sections, {
+    isResellerTenant: false,
+    canAccessResellerConsole: true,
+    isAgent: true,
+  })
+  assert.equal(visible.some((item) => item.key === 'api'), false)
 })

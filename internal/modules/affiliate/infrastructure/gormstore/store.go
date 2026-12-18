@@ -949,3 +949,31 @@ func (r *Store) GetProfileOrderStatsBatch(profileIDs []uint) (map[uint]affiliate
 	}
 	return result, nil
 }
+
+// GetUserOrderStatsBatch 一批账号本人已付款消费汇总（父订单，实付-退款）。
+func (r *Store) GetUserOrderStatsBatch(userIDs []uint) (map[uint]affiliatecontract.UserOrderAggregate, error) {
+	result := make(map[uint]affiliatecontract.UserOrderAggregate)
+	if len(userIDs) == 0 {
+		return result, nil
+	}
+	var rows []struct {
+		UserID     uint            `gorm:"column:user_id"`
+		OrderCount int64           `gorm:"column:order_count"`
+		SaleAmount decimal.Decimal `gorm:"column:sale_amount"`
+	}
+	err := r.db.Table("orders").
+		Select("user_id, COUNT(*) AS order_count, COALESCE(SUM(total_amount - refunded_amount),0) AS sale_amount").
+		Where("user_id IN ? AND parent_id IS NULL AND paid_at IS NOT NULL AND status IN ? AND deleted_at IS NULL",
+			userIDs, []string{constants.OrderStatusPaid, constants.OrderStatusFulfilling,
+				constants.OrderStatusPartiallyDelivered, constants.OrderStatusDelivered, constants.OrderStatusCompleted}).
+		Group("user_id").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.UserID] = affiliatecontract.UserOrderAggregate{
+			OrderCount: row.OrderCount, SaleAmount: row.SaleAmount.Round(2),
+		}
+	}
+	return result, nil
+}

@@ -132,7 +132,7 @@ func TestAgentSubAgentTwoLevels(t *testing.T) {
 	}
 
 	// 子代理页面：只看直属下级、脱敏、汇总
-	view, err := svc.GetAgentSubAgents(agentUser.ID)
+	view, err := svc.GetAgentSubAgents(agentUser.ID, nil)
 	if err != nil {
 		t.Fatalf("sub view: %v", err)
 	}
@@ -144,8 +144,27 @@ func TestAgentSubAgentTwoLevels(t *testing.T) {
 		item.OrderCount != 1 || item.ShareAmount.Decimal.String() != "12" || view.ShareAmount.Decimal.String() != "12" {
 		t.Fatalf("view item: %+v", item)
 	}
+	// 两层树：第一层下级带第二层注册账号（deep），脱敏且标记已开通分销
+	if len(item.Children) != 1 || item.Children[0].Account != "d***@example.com" ||
+		!item.Children[0].IsSubAgent || item.Children[0].Level != 2 || view.ChildCount != 1 {
+		t.Fatalf("children tree: %+v child_count=%d", item.Children, view.ChildCount)
+	}
+	// 按链接筛选：渠道A 链接下有小代理，默认链接下为空，别人的链接报错
+	byLink, err := svc.GetAgentSubAgents(agentUser.ID, &link.ID)
+	if err != nil || byLink.InviteeCount != 1 || byLink.LinkCode != link.Code {
+		t.Fatalf("by link: %v %+v", err, byLink)
+	}
+	zero := uint(0)
+	byDefault, err := svc.GetAgentSubAgents(agentUser.ID, &zero)
+	if err != nil || byDefault.InviteeCount != 0 {
+		t.Fatalf("by default link: %v %+v", err, byDefault)
+	}
+	other := uint(99999)
+	if _, err := svc.GetAgentSubAgents(agentUser.ID, &other); err == nil {
+		t.Fatal("foreign link should be rejected")
+	}
 	// 越权：小代理/普通用户看不到大代理子代理页
-	if _, err := svc.GetAgentSubAgents(subUser.ID); err == nil {
+	if _, err := svc.GetAgentSubAgents(subUser.ID, nil); err == nil {
 		t.Fatal("sub-agent should not access agent sub-agents view")
 	}
 	// 订单明细标注来源
