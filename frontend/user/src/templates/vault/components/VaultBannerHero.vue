@@ -7,8 +7,10 @@
       @touchstart="onBannerTouchStart"
       @touchend="onBannerTouchEnd"
     >
-      <!-- banner 主题图：真起司猫茉莉花环（后台 banner image） -->
-      <img v-if="heroImage" :src="heroImage" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-right" />
+      <!-- banner 主题图：真起司猫茉莉花环（后台 banner image）；移动端淡化退为背景，避免猫脸压字 -->
+      <img v-if="heroImage" :src="heroImage" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover object-right opacity-35 sm:opacity-100" />
+      <!-- 左侧深绿渐变罩：文字区始终压在深色上，猫图再大也不遮字 -->
+      <div aria-hidden="true" class="vault-hero-shade pointer-events-none absolute inset-0"></div>
 
       <!-- Loading skeleton -->
       <div v-if="bannerLoading" class="relative flex h-full min-h-[168px] flex-col justify-end gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
@@ -38,12 +40,13 @@
           </button>
         </div>
 
-        <div class="mt-auto max-w-[640px] space-y-2.5">
+        <!-- 文字区限宽：桌面只占左 56%，标题在猫脸前换行；移动端猫图已淡化，文字可放宽 -->
+        <div class="mt-auto max-w-[88%] space-y-2.5 sm:max-w-[56%]">
           <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/45 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.04em] text-white backdrop-blur-sm">
             <PawPrint class="h-3.5 w-3.5" /> {{ t('vault.hero.badge') }}
           </span>
-          <h1 class="max-w-[18ch] text-[26px] font-extrabold leading-[1.15] text-white sm:text-[32px] md:text-[36px]">{{ heroTitle }}</h1>
-          <p class="line-clamp-2 max-w-[52ch] text-sm leading-relaxed text-white/80 sm:text-[15px]">{{ heroSubtitle }}</p>
+          <h1 class="text-[24px] font-extrabold leading-[1.18] text-white [text-shadow:0_1px_12px_rgba(18,64,42,0.45)] sm:text-[30px] md:text-[34px]">{{ heroTitle }}</h1>
+          <p class="line-clamp-2 max-w-[46ch] text-sm leading-relaxed text-white/90 [text-shadow:0_1px_8px_rgba(18,64,42,0.5)] sm:text-[15px]">{{ heroSubtitle }}</p>
 
           <div class="flex flex-wrap items-center gap-3 pt-1.5">
             <button
@@ -54,7 +57,7 @@
               {{ t('home.hero.cta') }}
               <ArrowRight class="h-4 w-4" />
             </button>
-            <a href="/redeem" class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/35 bg-white/10 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20">
+            <a href="/redeem" class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/45 bg-black/30 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-black/45">
               {{ t('vault.redeemNow') }}
             </a>
           </div>
@@ -115,5 +118,14 @@ onUnmounted(() => stopHeroAutoPlay())
     radial-gradient(480px 280px at 86% 8%, rgba(220, 238, 228, 0.5), transparent 62%),
     radial-gradient(520px 320px at 78% 122%, rgba(215, 222, 226, 0.35), transparent 66%),
     linear-gradient(112deg, #25684b 0%, #2f7d5b 58%, #5da883 118%);
+}
+/* 文字罩：左深右透，桌面在猫脸前收尾；移动端整幅压暗保可读 */
+.vault-hero-shade {
+  background: linear-gradient(94deg, rgba(20, 70, 46, 0.94) 0%, rgba(20, 70, 46, 0.82) 52%, rgba(20, 70, 46, 0.38) 82%, rgba(20, 70, 46, 0.12) 100%);
+}
+@media (min-width: 640px) {
+  .vault-hero-shade {
+    background: linear-gradient(94deg, rgba(20, 70, 46, 0.9) 0%, rgba(20, 70, 46, 0.78) 44%, rgba(20, 70, 46, 0.28) 64%, transparent 78%);
+  }
 }
 </style>
