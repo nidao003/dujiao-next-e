@@ -10,7 +10,7 @@
 
 /* =========================================================================
    vault 模板设计令牌（"订订猫"亲民风）
-   方向: 蜜桃奶油 + 深青主色（A 配色，温暖放松，无红主色） · 大圆角 · 圆体 Rubik
+   方向: 银灰虎斑起司猫 + 清新绿主色（茉莉花环绿，浅白底） · 大圆角 · 圆体 Rubik
          旧令牌名（--red/--gold/--teal/--plum）保留只换值，避免大改引用。
    作用域: 全部选择器限定在 .vault-scope / body.vault-tokens 下，不影响 classic 模板。
            暗色跟随全局 .dark（document.documentElement）。
@@ -36,32 +36,32 @@
 body.vault-tokens {
   --font-head: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* 浅白底 + 墨青字（蜜桃只作小点缀，避免奶油底刺眼） */
+  /* 浅白底 + 墨绿字（浅绿只作小点缀，避免奶油底刺眼） */
   --bg: #fafaf7;
   --bg-warm: #f4f2ec;
   --surface: #ffffff;
   --surface-2: #f7f5f0;
-  --ink: #173a37;
-  --ink-2: #5b4a3f;
-  --ink-3: #7a675a;
-  --border: #ece7dd;
-  --border-strong: #ddd5c6;
+  --ink: #1f302a;
+  --ink-2: #4c5a54;
+  --ink-3: #6f7f78;
+  --border: #e6ebe7;
+  --border-strong: #cfd8d2;
 
-  /* --teal = 深青主色/CTA；--red/--gold/--plum 旧令牌名保留，值改为蜜桃/杏色点缀 */
-  --red: #ffb59e;
-  --red-strong: #f08a80;
-  --red-soft: #ffe9de;
-  --gold: #ffc9a3;
-  --gold-strong: #9a4a12;
-  --gold-soft: #fff0e0;
-  --teal: #0f766e;
-  --teal-strong: #115e59;
-  --teal-soft: #d9ecea;
-  --plum: #b04a2e;
-  --plum-soft: #ffe9de;
+  /* --teal = 清新绿主色/CTA；--red/--gold/--plum 旧令牌名保留，值改为浅绿/银灰点缀 */
+  --red: #dceee4;
+  --red-strong: #2f7d5b;
+  --red-soft: #eef5f0;
+  --gold: #d7dee2;
+  --gold-strong: #235f45;
+  --gold-soft: #eef5f0;
+  --teal: #2f7d5b;
+  --teal-strong: #25684b;
+  --teal-soft: #dceee4;
+  --plum: #5d6d74;
+  --plum-soft: #eef5f0;
 
-  --on-red: #173a37;
-  --on-gold: #173a37;
+  --on-red: #1f302a;
+  --on-gold: #1f302a;
   --on-teal: #ffffff;
 
   --success: #0e6b5e;
@@ -75,10 +75,10 @@ body.vault-tokens {
   --r-xl: 36px;
   --r-pill: 999px;
 
-  --shadow-sm: 0 2px 8px -3px rgba(23, 58, 55, 0.1);
-  --shadow: 0 14px 30px -18px rgba(23, 58, 55, 0.18);
-  --shadow-lg: 0 26px 50px -24px rgba(23, 58, 55, 0.22);
-  --ring: 0 0 0 4px rgba(15, 118, 110, 0.25);
+  --shadow-sm: 0 2px 8px -3px rgba(31, 48, 42, 0.1);
+  --shadow: 0 14px 30px -18px rgba(31, 48, 42, 0.18);
+  --shadow-lg: 0 26px 50px -24px rgba(31, 48, 42, 0.22);
+  --ring: 0 0 0 4px rgba(47, 125, 91, 0.25);
 
   --gap-block: 56px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -148,37 +148,37 @@ body.vault-tokens {
 /* ---------- Tokens: 暗色（跟随全局 .dark） ---------- */
 .dark .vault-scope,
 .dark body.vault-tokens {
-  /* 深青夜底 + 奶油字，主色青绿提亮、蜜桃点缀 */
+  /* 深绿夜底 + 浅白字，主色清新绿提亮、银灰点缀 */
   --bg: #1c2422;
   --bg-warm: #232e2b;
   --surface: #242f2c;
   --surface-2: #2a3834;
-  --ink: #f5ede3;
-  --ink-2: #d8c7b2;
-  --ink-3: #a99a8a;
+  --ink: #eef4f0;
+  --ink-2: #c3d2c9;
+  --ink-3: #93a69b;
   --border: #33443f;
   --border-strong: #465a53;
 
-  --red: #ffb59e;
-  --red-strong: #f08a80;
-  --red-soft: #3a2a24;
-  --gold: #ffc9a3;
-  --gold-strong: #ffc9a3;
-  --gold-soft: #38291c;
-  --teal: #7dd3c8;
-  --teal-strong: #a7e8dd;
-  --teal-soft: #173633;
-  --plum: #ffb59e;
-  --plum-soft: #3a2a24;
+  --red: #dceee4;
+  --red-strong: #2f7d5b;
+  --red-soft: #26332c;
+  --gold: #d7dee2;
+  --gold-strong: #d7dee2;
+  --gold-soft: #26332c;
+  --teal: #8fd0ae;
+  --teal-strong: #b7e3c9;
+  --teal-soft: #1d2f27;
+  --plum: #dceee4;
+  --plum-soft: #26332c;
 
-  --on-red: #173a37;
+  --on-red: #1f302a;
   --on-gold: #2d1e05;
-  --on-teal: #173a37;
+  --on-teal: #1f302a;
 
   --shadow-sm: 0 2px 8px -3px rgba(0, 0, 0, 0.5);
   --shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 28px 54px -22px rgba(0, 0, 0, 0.66);
-  --ring: 0 0 0 4px rgba(125, 211, 200, 0.35);
+  --ring: 0 0 0 4px rgba(143, 208, 174, 0.35);
 }
 
 /* ---------- Base（限定在作用域内） ----------

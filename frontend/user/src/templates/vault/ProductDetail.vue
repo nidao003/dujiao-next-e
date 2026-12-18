@@ -25,7 +25,7 @@
       <section class="grid gap-11 py-2.5 lg:grid-cols-2">
         <!-- 图区 -->
         <div>
-          <div class="relative grid h-[300px] place-items-center overflow-hidden rounded-xl border bg-card sm:h-[380px]" :class="images.length ? '' : 'bg-[linear-gradient(135deg,#ffb59e,var(--red))]'">
+          <div class="relative grid h-[300px] place-items-center overflow-hidden rounded-xl border bg-card sm:h-[380px]" :class="images.length ? '' : 'bg-[linear-gradient(135deg,#dceee4,var(--red))]'">
             <img v-if="currentImage" :src="currentImage" :alt="getLocalizedText(product.title)" class="absolute inset-0 h-full w-full object-contain" />
             <Package v-else class="h-[110px] w-[110px] text-white/95" />
           </div>
