@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { userAuthAPI } from '../api'
+import { bindAffiliateInvite } from '../utils/affiliate'
 
 export const useUserAuthStore = defineStore('user-auth', () => {
     const router = useRouter()
@@ -31,6 +32,7 @@ export const useUserAuthStore = defineStore('user-auth', () => {
     const setToken = (newToken: string) => {
         token.value = newToken
         localStorage.setItem('user_token', newToken)
+        if (newToken) void bindAffiliateInvite()
     }
 
     const setUser = (newUser: any) => {

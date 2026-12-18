@@ -141,7 +141,7 @@ func TestBatchUpdateAffiliateProfileStatus(t *testing.T) {
 // 看板必须带出推广账号状态，前台据此隐藏停用账号的推广入口。
 func TestGetUserDashboardExposesProfileStatus(t *testing.T) {
 	svc, db, _ := setupAffiliateServiceTest(t)
-	if err := db.AutoMigrate(&affiliatedomain.Commission{}, &affiliatedomain.Click{}); err != nil {
+	if err := db.AutoMigrate(&affiliatedomain.Commission{}, &affiliatedomain.Invite{}, &affiliatedomain.Click{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	for _, status := range []string{constants.AffiliateProfileStatusActive, constants.AffiliateProfileStatusDisabled} {

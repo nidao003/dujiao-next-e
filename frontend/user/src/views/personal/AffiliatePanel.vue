@@ -119,6 +119,47 @@
       </div>
 
       <div class="rounded-2xl border bg-card p-7 shadow-sm">
+        <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.subAgentsTitle') }}</h3>
+        <div v-if="agentSubAgents" class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          <span>{{ t('personalCenter.affiliate.agent.subAgentCount') }} <b class="text-foreground">{{ agentSubAgents.sub_agent_count }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.inviteeCount') }} <b class="text-foreground">{{ agentSubAgents.invitee_count }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.orders') }} <b class="text-foreground">{{ agentSubAgents.order_count }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.sale') }} <b class="text-foreground tabular-nums">{{ agentSubAgents.sale_amount }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.profit') }} <b class="text-foreground tabular-nums">{{ agentSubAgents.profit_amount }}</b></span>
+          <span>{{ t('personalCenter.affiliate.agent.share') }} <b class="text-foreground tabular-nums">{{ agentSubAgents.share_amount }}</b></span>
+        </div>
+        <div v-if="!agentSubAgents?.items?.length" class="mt-4 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
+          {{ t('personalCenter.affiliate.agent.subAgentsEmpty') }}
+        </div>
+        <div v-else class="mt-4 overflow-x-auto rounded-xl border">
+          <Table>
+            <TableHeader>
+              <TableRow class="bg-muted/50">
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.account') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.joinedAt') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.inviteCount') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.orders') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.sale') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.profit') }}</TableHead>
+                <TableHead class="px-4">{{ t('personalCenter.affiliate.agent.share') }}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow v-for="item in agentSubAgents.items" :key="item.user_id">
+                <TableCell class="px-4 text-xs text-foreground">{{ item.account }}<span v-if="!item.is_sub_agent" class="ml-1 text-muted-foreground">({{ t('personalCenter.affiliate.agent.notOpenedSub') }})</span></TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.joined_at) }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.invite_count }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.order_count }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.sale_amount }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs">{{ item.profit_amount }}</TableCell>
+                <TableCell class="px-4 tabular-nums text-xs font-bold">{{ item.share_amount }}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border bg-card p-7 shadow-sm">
         <div class="mb-4 flex items-center justify-between">
           <h3 class="text-lg font-bold text-foreground">{{ t('personalCenter.affiliate.agent.ordersTitle') }}</h3>
           <Button type="button" variant="outline" size="sm" @click="loadAgentOrders(agentOrdersPagination.page)">{{ t('orders.filters.refresh') }}</Button>
@@ -149,7 +190,7 @@
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.cost_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs">{{ item.profit_amount }}</TableCell>
                 <TableCell class="px-4 tabular-nums text-xs font-bold">{{ item.share_amount }}</TableCell>
-                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.link_name || '-' }}</TableCell>
+                <TableCell class="px-4 text-xs text-muted-foreground">{{ item.source_type === 'sub' ? `${t('personalCenter.affiliate.agent.subSource')} ${item.source_name || ''}` : (item.link_name || t('personalCenter.affiliate.agent.directSource')) }}</TableCell>
                 <TableCell class="px-4"><Badge :variant="commissionStatusVariant(item.status)" size="sm">{{ commissionStatusLabel(item.status) }}</Badge></TableCell>
                 <TableCell class="px-4 text-xs text-muted-foreground">{{ formatDate(item.created_at) }}</TableCell>
               </TableRow>
@@ -313,7 +354,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Megaphone } from 'lucide-vue-next'
 import PanelHeading from '../../components/shared/PanelHeading.vue'
-import { affiliateAPI, type AffiliateCommissionData, type AffiliateDashboardData, type AffiliateWithdrawData, type AgentDashboardData, type AgentLinkData, type AgentOrderData } from '../../api'
+import { affiliateAPI, type AffiliateCommissionData, type AffiliateDashboardData, type AffiliateWithdrawData, type AgentDashboardData, type AgentLinkData, type AgentOrderData, type AgentSubAgentsData } from '../../api'
 import {
   AFFILIATE_COMMISSION_STATUS_AVAILABLE,
   AFFILIATE_COMMISSION_STATUS_PENDING_CONFIRM,
@@ -346,6 +387,7 @@ const withdrawsLoading = ref(false)
 const dashboard = ref<AffiliateDashboardData | null>(null)
 const agentDashboard = ref<AgentDashboardData | null>(null)
 const agentOrders = ref<AgentOrderData[]>([])
+const agentSubAgents = ref<AgentSubAgentsData | null>(null)
 const agentOrdersLoading = ref(false)
 const newLinkName = ref('')
 const creatingLink = ref(false)
@@ -460,6 +502,8 @@ const loadAgentData = async () => {
   try {
     const response = await affiliateAPI.agentDashboard()
     agentDashboard.value = response.data.data || null
+    const subResponse = await affiliateAPI.agentSubAgents()
+    agentSubAgents.value = subResponse.data.data || null
   } catch {
     agentDashboard.value = null
   }

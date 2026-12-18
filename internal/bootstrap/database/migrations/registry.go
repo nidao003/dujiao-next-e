@@ -55,6 +55,7 @@ func AutoMigrate() error {
 		&affiliatedomain.Commission{},
 		&affiliatedomain.WithdrawRequest{},
 		&affiliatedomain.Link{},
+		&affiliatedomain.Invite{},
 		&walletdomain.Account{},
 		&walletdomain.Transaction{},
 		&walletdomain.RechargeOrder{},

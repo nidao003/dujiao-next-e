@@ -99,3 +99,13 @@ export const captureAffiliateFromRoute = async (route: RouteLocationNormalizedLo
     } catch {
     }
 }
+
+// 登录/注册后绑定邀请上级（首次绑定不可更改，失败静默不影响登录）
+export const bindAffiliateInvite = async () => {
+    const code = getAffiliateCode()
+    if (!code) return
+    try {
+        await affiliateAPI.bindInvite({ affiliate_code: code, affiliate_visitor_key: ensureVisitorKey() })
+    } catch {
+    }
+}

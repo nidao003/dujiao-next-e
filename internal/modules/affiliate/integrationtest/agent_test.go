@@ -34,7 +34,7 @@ func setupAgentServiceTest(t *testing.T) (*affiliateapp.Service, *gorm.DB, *fake
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := db.AutoMigrate(&userdomain.User{}, &affiliatedomain.Profile{}, &affiliatedomain.Click{}, &affiliatedomain.Link{}, &affiliatedomain.Commission{}, &affiliatedomain.WithdrawRequest{},
+	if err := db.AutoMigrate(&userdomain.User{}, &affiliatedomain.Profile{}, &affiliatedomain.Click{}, &affiliatedomain.Link{}, &affiliatedomain.Commission{}, &affiliatedomain.Invite{}, &affiliatedomain.WithdrawRequest{},
 		&affiliatedomain.Commission{}, &affiliatedomain.WithdrawRequest{}, &affiliatedomain.Link{},
 		&orderdomain.Order{}, &orderdomain.OrderItem{}); err != nil {
 		t.Fatalf("migrate: %v", err)

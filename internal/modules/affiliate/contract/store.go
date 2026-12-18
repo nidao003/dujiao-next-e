@@ -90,6 +90,21 @@ type LinkStats struct {
 	ShareAmount  decimal.Decimal
 }
 
+// SubSourceAggregate 大代理某子代理来源的订单汇总（source_type=sub 的分成记录）。
+type SubSourceAggregate struct {
+	OrderCount   int64
+	SaleAmount   decimal.Decimal
+	ProfitAmount decimal.Decimal
+	ShareAmount  decimal.Decimal
+}
+
+// ProfileOrderAggregate 推广档案自身直推订单汇总。
+type ProfileOrderAggregate struct {
+	OrderCount   int64
+	SaleAmount   decimal.Decimal
+	ProfitAmount decimal.Decimal
+}
+
 type ProfileStatsAggregate struct {
 	ClickCount          int64
 	ValidOrderCount     int64
@@ -143,4 +158,11 @@ type Store interface {
 	GetWithdrawByIDForUpdate(id uint) (*domain.WithdrawRequest, error)
 	ListWithdraws(filter WithdrawListFilter) ([]domain.WithdrawRequest, int64, error)
 	GetProfileStatsBatch(profileIDs []uint) (map[uint]ProfileStatsAggregate, error)
+
+	CreateInvite(invite *domain.Invite) error
+	GetInviteByUserID(userID uint) (*domain.Invite, error)
+	ListInvitesByInviterProfileIDs(profileIDs []uint) ([]domain.Invite, error)
+	ListProfilesByUserIDs(userIDs []uint) ([]domain.Profile, error)
+	GetAgentSubSourceStatsBatch(agentProfileID uint) (map[uint]SubSourceAggregate, error)
+	GetProfileOrderStatsBatch(profileIDs []uint) (map[uint]ProfileOrderAggregate, error)
 }

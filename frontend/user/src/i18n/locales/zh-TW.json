@@ -722,7 +722,17 @@
         "ordersEmpty": "暫無訂單",
         "product": "商品",
         "sourceLink": "來源連結",
-        "payoutInfo": "線下打款：{method} {note} {time}"
+        "payoutInfo": "線下打款：{method} {note} {time}",
+        "subAgentsTitle": "子代理",
+        "subAgentsEmpty": "還沒有下級，把分享連結發出去，他們註冊後會顯示在這裡",
+        "subAgentCount": "子代理",
+        "inviteeCount": "下級人數",
+        "account": "帳號",
+        "joinedAt": "加入時間",
+        "inviteCount": "邀請人數",
+        "notOpenedSub": "未開通分銷",
+        "directSource": "直推",
+        "subSource": "子代理"
       }
     },
     "reseller": {

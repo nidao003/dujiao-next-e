@@ -138,3 +138,103 @@ func (s *Service) TrackClick(input TrackClickInput) error {
 	}
 	return s.repo.CreateClick(click)
 }
+
+// BindInvite 用户通过推广链接注册/登录后绑定上级（首次绑定不可更改）。
+// 仅新账号（注册 30 天内）可绑定，防老用户事后刷层级；大代理链接不受自动分销开关影响。
+func (s *Service) BindInvite(userID uint, rawCode, rawVisitorKey string) (*affiliatedomain.Invite, error) {
+	if userID == 0 || s.repo == nil || s.userRepo == nil {
+		return nil, nil
+	}
+	existing, err := s.repo.GetInviteByUserID(userID)
+	if err != nil || existing != nil {
+		return existing, err
+	}
+	user, err := s.userRepo.GetByID(userID)
+	if err != nil || user == nil {
+		return nil, err
+	}
+	if !user.CreatedAt.IsZero() && time.Since(user.CreatedAt) > affiliateAttributionWindow {
+		return nil, nil
+	}
+	setting, err := s.settings.GetAffiliateSetting()
+	if err != nil {
+		return nil, err
+	}
+	var inviter *affiliatedomain.Profile
+	var linkID *uint
+	code := affiliatedomain.NormalizeCode(rawCode)
+	if code != "" {
+		inviter, linkID, err = s.resolveProfileByAnyCode(code)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if inviter == nil && strings.TrimSpace(rawVisitorKey) != "" {
+		attr, err := s.repo.GetLatestAttributionByVisitorKey(strings.TrimSpace(rawVisitorKey), time.Now().Add(-affiliateAttributionWindow))
+		if err != nil {
+			return nil, err
+		}
+		if attr != nil {
+			inviter, linkID, code = attr.Profile, attr.LinkID, attr.Code
+		}
+	}
+	if inviter == nil || strings.TrimSpace(inviter.Status) != constants.AffiliateProfileStatusActive {
+		return nil, nil
+	}
+	if inviter.UserID == userID {
+		return nil, nil
+	}
+	if !inviter.IsAgent() && !setting.Enabled {
+		return nil, nil
+	}
+	// 防环：邀请人的上级链里不能已有本人。
+	seen := map[uint]bool{userID: true}
+	currentUserID := inviter.UserID
+	for depth := 0; depth < 10 && currentUserID > 0; depth++ {
+		if seen[currentUserID] {
+			return nil, nil
+		}
+		seen[currentUserID] = true
+		parent, err := s.repo.GetInviteByUserID(currentUserID)
+		if err != nil {
+			return nil, err
+		}
+		if parent == nil {
+			break
+		}
+		parentProfile, err := s.repo.GetProfileByID(parent.InviterProfileID)
+		if err != nil {
+			return nil, err
+		}
+		if parentProfile == nil {
+			break
+		}
+		currentUserID = parentProfile.UserID
+	}
+	invite := &affiliatedomain.Invite{
+		UserID:           userID,
+		InviterProfileID: inviter.ID,
+		InviterLinkID:    linkID,
+		Code:             code,
+	}
+	if err := s.repo.CreateInvite(invite); err != nil {
+		if isUniqueViolation(err) {
+			return s.repo.GetInviteByUserID(userID)
+		}
+		return nil, err
+	}
+	return invite, nil
+}
+
+// agentAncestors 两层口径：仅直属上级是大代理时计提，不做更深递归。
+func (s *Service) agentAncestors(fromUserID uint) ([]*affiliatedomain.Profile, error) {
+	invite, err := s.repo.GetInviteByUserID(fromUserID)
+	if err != nil || invite == nil {
+		return nil, err
+	}
+	inviter, err := s.repo.GetProfileByID(invite.InviterProfileID)
+	if err != nil || inviter == nil || !inviter.IsAgent() {
+		return nil, err
+	}
+	return []*affiliatedomain.Profile{inviter}, nil
+}

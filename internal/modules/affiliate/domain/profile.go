@@ -61,3 +61,19 @@ type Link struct {
 }
 
 func (Link) TableName() string { return "affiliate_links" }
+
+// Invite 邀请绑定关系：用户通过推广链接注册/绑定后成为邀请人的下级。
+// 下级开通自动分销成为小代理后，其订单同时计入上级大代理利润分成。
+// 一个用户只能绑定一个上级，首次绑定后不可更改，防刷层级。
+type Invite struct {
+	ID               uint       `gorm:"primarykey" json:"id"`
+	UserID           uint       `gorm:"not null;uniqueIndex" json:"user_id"`      // 被邀请用户
+	InviterProfileID uint       `gorm:"not null;index" json:"inviter_profile_id"` // 邀请人推广档案
+	InviterLinkID    *uint      `gorm:"index" json:"inviter_link_id,omitempty"`   // 来源分享链接（大代理）
+	Code             string     `gorm:"type:varchar(32);index" json:"code"`       // 绑定时使用的推广码快照
+	CreatedAt        time.Time  `gorm:"index" json:"created_at"`
+	UpdatedAt        time.Time  `gorm:"index" json:"updated_at"`
+	DeletedAt        *time.Time `gorm:"index" json:"-"`
+}
+
+func (Invite) TableName() string { return "affiliate_invites" }

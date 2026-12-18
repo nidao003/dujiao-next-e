@@ -18,7 +18,10 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-// HandleOrderPaid 处理订单支付成功后的佣金生成
+// HandleOrderPaid 处理订单支付成功后的佣金生成。
+// 直推：订单归属档案计提（大代理按利润、普通推广员按金额）。
+// 子代理：归属档案的上级链中的大代理另按利润分成计提（source_type=sub），
+// 与小代理自身返利并存；同一大代理同一订单只计提一次（直推优先，不叠加子代理分成）。
 func (s *Service) HandleOrderPaid(orderID uint) error {
 	if orderID == 0 || s.repo == nil || s.orderRepo == nil {
 		return nil
@@ -27,8 +30,6 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	if err != nil {
 		return err
 	}
-	// 大代理利润分成独立于自动分销开关；普通推广员在下方按开关拦截。
-
 	order, err := s.orderRepo.GetByID(orderID)
 	if err != nil {
 		return err
@@ -44,45 +45,86 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	if profile == nil {
 		return nil
 	}
-	if strings.TrimSpace(profile.Status) != constants.AffiliateProfileStatusActive {
-		return nil
-	}
-	if order.UserID > 0 && profile.UserID == order.UserID {
-		return nil
-	}
-	if !profile.IsAgent() && !setting.Enabled {
-		return nil
-	}
 
-	commissionType := constants.AffiliateCommissionTypeOrder
-	existing, err := s.repo.GetCommissionByOrderAndProfile(order.ID, profile.ID, commissionType)
-	if err != nil {
-		return err
-	}
-	if existing != nil {
-		return nil
-	}
-
-	var calculation commissionCalculation
-	if profile.IsAgent() {
-		calculation = calculateAgentProfit(order, profile.ProfitSharePercent.Decimal)
-		if calculation.SaleAmount.LessThanOrEqual(decimal.Zero) {
-			return nil
-		}
-	} else {
-		var err error
-		calculation, err = s.calculateCommission(order, setting.CommissionRate)
+	// 直推计提
+	directEligible := strings.TrimSpace(profile.Status) == constants.AffiliateProfileStatusActive &&
+		!(order.UserID > 0 && profile.UserID == order.UserID) &&
+		(profile.IsAgent() || setting.Enabled)
+	if directEligible {
+		existing, err := s.repo.GetCommissionByOrderAndProfile(order.ID, profile.ID, constants.AffiliateCommissionTypeOrder)
 		if err != nil {
 			return err
 		}
-		if calculation.CommissionAmount.LessThanOrEqual(decimal.Zero) {
-			return nil
+		if existing == nil {
+			var calculation commissionCalculation
+			if profile.IsAgent() {
+				calculation = calculateAgentProfit(order, profile.ProfitSharePercent.Decimal)
+			} else {
+				calculation, err = s.calculateCommission(order, setting.CommissionRate)
+				if err != nil {
+					return err
+				}
+			}
+			// 大代理负利润也留记录；普通推广员佣金为 0 不生成。
+			if calculation.SaleAmount.GreaterThan(decimal.Zero) &&
+				(profile.IsAgent() || calculation.CommissionAmount.GreaterThan(decimal.Zero)) {
+				mode := constants.AffiliateCommissionModeAmount
+				if profile.IsAgent() {
+					mode = constants.AffiliateCommissionModeProfit
+				}
+				if err := s.createCommissionRecord(order, profile, calculation, constants.AffiliateCommissionTypeOrder,
+					constants.AffiliateCommissionSourceDirect, nil, order.AffiliateLinkID, mode, setting.ConfirmDays); err != nil {
+					return err
+				}
+			}
 		}
 	}
-	baseAmount := calculation.BaseAmount
-	commissionAmount := calculation.CommissionAmount
-	rate := calculation.RatePercent
 
+	// 子代理订单：上级链大代理利润分成（归属档案本人是大代理时，其上级大代理同样计提）
+	ancestors, err := s.agentAncestors(profile.UserID)
+	if err != nil {
+		return err
+	}
+	for _, agent := range ancestors {
+		if agent.ID == profile.ID {
+			continue // 直推已计提，防双计
+		}
+		if strings.TrimSpace(agent.Status) != constants.AffiliateProfileStatusActive {
+			continue
+		}
+		if order.UserID > 0 && agent.UserID == order.UserID {
+			continue // 大代理自购不分成
+		}
+		existing, err := s.repo.GetCommissionByOrderAndProfile(order.ID, agent.ID, constants.AffiliateCommissionTypeAgentSub)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			continue
+		}
+		// 若该大代理已对本单有直推记录（异常归因），不重复计提。
+		direct, err := s.repo.GetCommissionByOrderAndProfile(order.ID, agent.ID, constants.AffiliateCommissionTypeOrder)
+		if err != nil {
+			return err
+		}
+		if direct != nil {
+			continue
+		}
+		calculation := calculateAgentProfit(order, agent.ProfitSharePercent.Decimal)
+		if calculation.SaleAmount.LessThanOrEqual(decimal.Zero) {
+			continue
+		}
+		sourceProfileID := profile.ID
+		if err := s.createCommissionRecord(order, agent, calculation, constants.AffiliateCommissionTypeAgentSub,
+			constants.AffiliateCommissionSourceSub, &sourceProfileID, nil, constants.AffiliateCommissionModeProfit, setting.ConfirmDays); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// createCommissionRecord 落一条佣金/分成记录（确认期口径统一）。
+func (s *Service) createCommissionRecord(order *orderdomain.Order, profile *affiliatedomain.Profile, calculation commissionCalculation, commissionType, sourceType string, sourceProfileID, linkID *uint, mode string, confirmDays int) error {
 	paidAt := time.Now()
 	if order.PaidAt != nil {
 		paidAt = *order.PaidAt
@@ -90,36 +132,32 @@ func (s *Service) HandleOrderPaid(orderID uint) error {
 	status := constants.AffiliateCommissionStatusPendingConfirm
 	var confirmAt *time.Time
 	var availableAt *time.Time
-	if setting.ConfirmDays <= 0 {
+	if confirmDays <= 0 {
 		status = constants.AffiliateCommissionStatusAvailable
 		availableAt = &paidAt
 	} else {
-		t := paidAt.Add(time.Duration(setting.ConfirmDays) * 24 * time.Hour)
+		t := paidAt.Add(time.Duration(confirmDays) * 24 * time.Hour)
 		confirmAt = &t
 	}
-
-	mode := constants.AffiliateCommissionModeAmount
-	if profile.IsAgent() {
-		mode = constants.AffiliateCommissionModeProfit
-	}
-	commission := &affiliatedomain.Commission{
+	return s.repo.CreateCommission(&affiliatedomain.Commission{
 		AffiliateProfileID: profile.ID,
 		OrderID:            order.ID,
 		CommissionType:     commissionType,
-		BaseAmount:         money.FromDecimal(baseAmount),
-		RatePercent:        money.FromDecimal(rate),
-		CommissionAmount:   money.FromDecimal(commissionAmount),
+		BaseAmount:         money.FromDecimal(calculation.BaseAmount),
+		RatePercent:        money.FromDecimal(calculation.RatePercent),
+		CommissionAmount:   money.FromDecimal(calculation.CommissionAmount),
 		Status:             status,
 		ConfirmAt:          confirmAt,
 		AvailableAt:        availableAt,
-		AffiliateLinkID:    order.AffiliateLinkID,
+		AffiliateLinkID:    linkID,
 		CommissionMode:     mode,
+		SourceType:         sourceType,
+		SourceProfileID:    sourceProfileID,
 		SaleAmount:         money.FromDecimal(calculation.SaleAmount),
 		CostAmount:         money.FromDecimal(calculation.CostAmount),
 		ProfitAmount:       money.FromDecimal(calculation.ProfitAmount),
 		ProductSummary:     calculation.ProductSummary,
-	}
-	return s.repo.CreateCommission(commission)
+	})
 }
 
 // ConfirmDueCommissions 将到期佣金转可提现
@@ -371,6 +409,8 @@ func (s *Service) calculateCommission(order *orderdomain.Order, globalCommission
 	}
 
 	baseTotal := decimal.Zero
+	saleTotal := decimal.Zero
+	costTotal := decimal.Zero
 	// 逐项金额先不取整，汇总后只取整一次：每个订单项各自四舍五入会让小额多行订单累计偏差，
 	// 也会让「记录里的加权比例」偏离实际比例（三项 0.33 元、比例 10% 时差 1 分钱）。
 	commissionRaw := decimal.Zero
@@ -384,6 +424,12 @@ func (s *Service) calculateCommission(order *orderdomain.Order, globalCommission
 			if payable.LessThanOrEqual(decimal.Zero) {
 				continue
 			}
+			saleTotal = saleTotal.Add(payable)
+			qty := item.Quantity
+			if qty <= 0 {
+				qty = 1
+			}
+			costTotal = costTotal.Add(item.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(qty))))
 			var skuRate *money.Amount
 			if item.SKUID > 0 {
 				if sku, exists := skuMap[item.SKUID]; exists {
@@ -404,6 +450,9 @@ func (s *Service) calculateCommission(order *orderdomain.Order, globalCommission
 
 	result.BaseAmount = baseTotal
 	result.CommissionAmount = commissionTotal
+	result.SaleAmount = saleTotal.Round(2)
+	result.CostAmount = costTotal.Round(2)
+	result.ProfitAmount = result.SaleAmount.Sub(result.CostAmount).Round(2)
 	if baseTotal.GreaterThan(decimal.Zero) {
 		// 用未取整的佣金反推比例：拿取整后的佣金会让单一比例订单也漂移
 		// （9.99 元 × 10% → 佣金 1.00 → 显示 10.01%）。

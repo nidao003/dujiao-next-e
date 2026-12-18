@@ -670,7 +670,17 @@
         "ordersEmpty": "暂无订单",
         "product": "商品",
         "sourceLink": "来源链接",
-        "payoutInfo": "线下打款：{method} {note} {time}"
+        "payoutInfo": "线下打款：{method} {note} {time}",
+        "subAgentsTitle": "子代理",
+        "subAgentsEmpty": "还没有下级，把分享链接发出去，他们注册后会显示在这里",
+        "subAgentCount": "子代理",
+        "inviteeCount": "下级人数",
+        "account": "账号",
+        "joinedAt": "加入时间",
+        "inviteCount": "邀请人数",
+        "notOpenedSub": "未开通分销",
+        "directSource": "直推",
+        "subSource": "子代理"
       }
     },
     "reseller": {
