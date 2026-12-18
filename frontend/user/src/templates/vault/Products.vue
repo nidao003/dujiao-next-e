@@ -1,13 +1,13 @@
 <template>
-  <div class="mx-auto w-full max-w-[1180px] px-6 pb-6">
+  <div class="mx-auto w-full max-w-[1180px] px-4 pb-6 sm:px-6">
     <nav class="flex items-center gap-1.5 py-5 pb-1 text-[13.5px] font-semibold text-muted-foreground">
       <RouterLink to="/" class="flex-none hover:text-primary">{{ t('nav.home') }}</RouterLink>
       <ChevronRight class="h-4 w-4 flex-none" />
       <span class="min-w-0 truncate text-foreground">{{ pageTitle }}</span>
     </nav>
-    <h1 class="mb-3.5 break-words text-3xl font-extrabold">{{ pageTitle }}</h1>
+    <h1 class="mb-3.5 break-words text-2xl font-extrabold sm:text-3xl">{{ pageTitle }}</h1>
 
-    <div class="grid items-start gap-7 py-1.5 pb-9 lg:grid-cols-[248px_1fr]">
+    <div class="grid items-start gap-4 py-1.5 pb-9 lg:grid-cols-[248px_1fr] lg:gap-7">
       <!-- 筛选侧栏：桌面竖排 + 移动端横向 chips -->
       <div class="grid min-w-0 gap-3 lg:sticky lg:top-[88px] lg:gap-5">
         <!-- 搜索框 -->
@@ -36,7 +36,7 @@
       <!-- 商品区 -->
       <section>
         <div v-if="loading" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-          <div v-for="i in 9" :key="i" class="h-[280px] rounded-lg border bg-card"></div>
+          <div v-for="i in 9" :key="i" class="h-[280px] rounded-2xl border bg-card"></div>
         </div>
 
         <template v-else-if="products.length">
@@ -63,7 +63,7 @@
           </nav>
         </template>
 
-        <div v-else class="flex flex-col items-center gap-3 rounded-lg border border-dashed py-14 text-center text-muted-foreground">
+        <div v-else class="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
           <component :is="searchQuery || selectedCategory ? SearchX : PackageOpen" class="h-12 w-12 opacity-60" />
           <p>{{ (searchQuery || selectedCategory) ? t('products.emptyFiltered') : t('products.empty') }}</p>
           <Button v-if="searchQuery || selectedCategory" variant="outline" size="sm" class="mt-2 rounded-full" @click="resetFilters">{{ t('products.clearFilters') }}</Button>

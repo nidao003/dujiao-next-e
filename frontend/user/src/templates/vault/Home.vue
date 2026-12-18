@@ -1,18 +1,59 @@
 <template>
   <div>
-    <!-- 站长配置的横幅轮播（两种模式共用，顶部展示） -->
-    <VaultBannerHero />
+    <!-- Hero：大 banner + 最新动态双栏（对齐 classic 首页 8/12 + 4/12，vault 猫咪渐变） -->
+    <section class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
+      <div class="grid gap-4 lg:grid-cols-12">
+        <div class="min-w-0 lg:h-80" :class="showNewsPanel ? 'lg:col-span-8' : 'lg:col-span-12'">
+          <VaultBannerHero embedded />
+        </div>
 
-    <!-- 信任条：交付/兑换/规则一眼可见，兑换与接码直达 -->
-    <section class="mx-auto w-full max-w-[1180px] px-4 pt-3 sm:px-6">
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border bg-card px-4 py-2.5 text-[13px] font-semibold text-muted-foreground">
-        <span class="inline-flex items-center gap-1.5"><Zap class="h-4 w-4 text-primary" />{{ t('vault.hero.trustFast') }}</span>
-        <span class="inline-flex items-center gap-1.5"><ShieldCheck class="h-4 w-4 text-primary" />{{ t('vault.trustRedeem') }}</span>
-        <span class="inline-flex items-center gap-1.5"><Lock class="h-4 w-4 text-primary" />{{ t('vault.hero.trustSecure') }}</span>
-        <span class="ml-auto flex items-center gap-2">
-          <a href="/redeem" class="rounded-full bg-primary px-3.5 py-1.5 font-bold text-white transition hover:bg-primary/90">{{ t('vault.redeemNow') }}</a>
-          <a href="/sms" class="rounded-full border px-3.5 py-1.5 font-bold text-foreground transition hover:border-primary hover:text-primary">{{ t('vault.smsNow') }}</a>
-        </span>
+        <aside v-if="showNewsPanel && leadPost" class="hidden flex-col overflow-hidden rounded-3xl border bg-card p-5 pb-3 lg:col-span-4 lg:flex lg:h-80">
+          <h2 class="flex items-center justify-between gap-3 px-1 text-[17px] font-bold">
+            {{ t('home.latest.title') }}
+            <span class="flex gap-1.5">
+              <RouterLink v-if="blogEnabled" to="/blog" class="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:text-primary">
+                <Newspaper class="h-3.5 w-3.5" aria-hidden="true" />{{ t('nav.blog') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+              </RouterLink>
+              <RouterLink v-if="noticeEnabled" to="/notice" class="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:text-primary">
+                <Bell class="h-3.5 w-3.5" aria-hidden="true" />{{ t('nav.notice') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+              </RouterLink>
+            </span>
+          </h2>
+
+          <!-- 头条：最新一条放大，带类型、摘要和配图 -->
+          <RouterLink
+            :to="`/blog/${leadPost.slug}`"
+            class="group mt-4 flex min-h-0 flex-1 items-start gap-3 px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                <span class="inline-flex items-center gap-1 rounded-full bg-[color:var(--red-soft)] px-2 py-0.5 font-semibold text-[color:var(--ink)]">
+                  <component :is="postTypeIcon(leadPost)" class="h-3 w-3" aria-hidden="true" />{{ postTypeLabel(leadPost) }}
+                </span>
+                <time class="tabular-nums">{{ formatDate(leadPost.published_at) }}</time>
+              </div>
+              <h3 class="mt-2 line-clamp-2 text-xl font-bold leading-snug transition-colors group-hover:text-primary">{{ getLocalizedText(leadPost.title) }}</h3>
+              <p v-if="getLocalizedText(leadPost.summary)" class="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{{ getLocalizedText(leadPost.summary) }}</p>
+            </div>
+            <img v-if="leadPost.thumbnail" :src="getImageUrl(leadPost.thumbnail)" alt="" class="h-16 w-16 shrink-0 rounded-2xl object-cover" />
+          </RouterLink>
+
+          <ol v-if="posts.length > 1" class="mx-1 divide-y border-t">
+            <li v-for="post in posts.slice(1)" :key="post.id">
+              <RouterLink
+                :to="`/blog/${post.slug}`"
+                class="flex h-9 items-center gap-2.5 text-sm transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground" :title="postTypeLabel(post)">
+                  <component :is="postTypeIcon(post)" class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span class="sr-only">{{ postTypeLabel(post) }}</span>
+                </span>
+                <span class="min-w-0 flex-1 truncate font-medium">{{ getLocalizedText(post.title) }}</span>
+                <time class="shrink-0 text-xs tabular-nums text-muted-foreground">{{ formatDate(post.published_at) }}</time>
+              </RouterLink>
+            </li>
+          </ol>
+        </aside>
       </div>
     </section>
 
@@ -29,7 +70,6 @@
           />
 
           <main class="min-w-0">
-            <!-- 搜索 -->
             <div class="relative mb-4">
               <Search class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
               <input
@@ -42,12 +82,10 @@
               <button v-if="searchQuery" type="button" class="absolute right-2.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" :aria-label="t('blog.searchClear')" @click="clearSearch"><X class="h-3.5 w-3.5" /></button>
             </div>
 
-            <!-- 骨架 -->
             <div v-if="listLoading" class="space-y-2.5">
-              <div v-for="i in 8" :key="i" class="h-[76px] rounded-xl border bg-card"></div>
+              <div v-for="i in 8" :key="i" class="h-[76px] rounded-2xl border bg-card"></div>
             </div>
 
-            <!-- 分组列表 -->
             <div v-else-if="listProductGroups.length" class="space-y-6">
               <div v-for="group in listProductGroups" :key="group.categoryId ?? 'uncategorized'">
                 <div class="mb-2.5 flex items-center gap-2 px-0.5">
@@ -80,7 +118,6 @@
               </nav>
             </div>
 
-            <!-- 空态 -->
             <div v-else class="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
               <component :is="(searchQuery || selectedCategory) ? SearchX : PackageOpen" class="h-12 w-12 opacity-60" />
               <p>{{ (searchQuery || selectedCategory) ? t('products.emptyFiltered') : t('products.empty') }}</p>
@@ -91,83 +128,83 @@
       </section>
     </template>
 
-    <!-- ==================== 卡片模式（默认） ==================== -->
+    <!-- ==================== 卡片模式（默认）：按类目分区，首位大推荐卡 + 小卡网格 ==================== -->
     <template v-else>
-      <!-- 分类块 -->
-      <section v-if="topCategories.length" class="mx-auto w-full max-w-[1180px] px-4 pb-2 pt-6 sm:px-6">
-        <div class="mb-3.5 flex flex-wrap items-end justify-between gap-3">
-          <h2 class="text-[22px] font-extrabold leading-tight">{{ t('vault.categoriesTitle') }}</h2>
-          <Button as-child variant="ghost" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('vault.allCategories') }} <ChevronRight /></RouterLink></Button>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
-          <RouterLink
-            v-for="cat in topCategories"
-            :key="cat.id"
-            class="group relative flex h-[76px] items-center gap-3 overflow-hidden rounded-2xl border bg-card px-3.5 py-3 transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:translate-y-0 max-lg:last:col-span-2"
-            :to="`/categories/${cat.slug}`"
-          >
-            <PawPrint class="pointer-events-none absolute -bottom-3 -right-2 h-14 w-14 rotate-[-14deg] text-primary/10 transition group-hover:text-primary/20" aria-hidden="true" />
-            <span class="relative grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-2xl border bg-[color:var(--red-soft)]">
-              <img v-if="cat.icon" :src="getImageUrl(cat.icon)" :alt="catName(cat)" loading="lazy" class="h-full w-full object-cover" />
-              <Tag v-else class="h-6 w-6 text-primary" />
-            </span>
-            <span class="relative min-w-0 flex-1">
-              <span class="block truncate text-[15px] font-bold leading-snug text-foreground">{{ catName(cat) }}</span>
-              <span class="mt-0.5 block truncate text-xs leading-snug text-muted-foreground">{{ catDesc(cat) }}</span>
-            </span>
-            <ChevronRight class="relative h-4 w-4 flex-none text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
-          </RouterLink>
-        </div>
-      </section>
-
-      <!-- 热门商品 -->
       <section class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
-        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-[22px] font-extrabold leading-tight">{{ t('home.featured.title') }}</h2>
-            <p class="mt-1 text-[13px] text-muted-foreground">{{ t('vault.featuredDesc') }}</p>
+        <div v-if="productsLoading" class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5" aria-hidden="true">
+          <div v-for="i in 10" :key="i" class="rounded-2xl border bg-card p-1.5">
+            <div class="aspect-[16/10] rounded-[20px] bg-secondary"></div>
+            <div class="space-y-2 px-2.5 pb-2 pt-3">
+              <div class="h-4 w-full rounded bg-secondary"></div>
+              <div class="h-3 w-16 rounded bg-secondary"></div>
+              <div class="flex items-end justify-between pt-3">
+                <div class="h-6 w-20 rounded bg-secondary"></div>
+                <div class="h-9 w-9 rounded-full bg-secondary"></div>
+              </div>
+            </div>
           </div>
-          <Button as-child variant="outline" size="sm" class="rounded-full"><RouterLink to="/products">{{ t('home.featured.viewAll') }}</RouterLink></Button>
         </div>
 
-        <div v-if="productsLoading" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div v-for="i in 10" :key="i" class="h-[280px] rounded-2xl border bg-card"></div>
-        </div>
-        <div v-else-if="products.length" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <VaultProductCard
-            v-for="(product, idx) in products"
-            :key="product.id"
-            :product="product"
-            :index="idx"
-            @quick-buy="openQuickBuy"
-          />
-        </div>
+        <template v-else-if="productGroups.length">
+          <section v-for="group in productGroups" :key="group.categoryId ?? 'uncategorized'" class="mb-9 last:mb-0">
+            <div class="mb-4 flex items-center gap-3">
+              <img v-if="group.categoryIcon" :src="getImageUrl(group.categoryIcon)" alt="" loading="lazy" class="h-9 w-9 shrink-0 rounded-xl object-cover" />
+              <h2 class="min-w-0 truncate text-[19px] font-extrabold tracking-tight md:text-[22px]">{{ group.categoryName }}</h2>
+              <RouterLink
+                v-if="groupSlug(group)"
+                :to="`/categories/${groupSlug(group)}`"
+                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition hover:text-primary"
+              >
+                {{ t('home.featured.viewAll') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+              </RouterLink>
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+              <VaultProductCard
+                v-for="(product, idx) in group.products"
+                :key="product.id"
+                :product="product"
+                :index="idx"
+                :lead="idx === 0 && group.products.length >= LEAD_MIN_GROUP_SIZE"
+                @quick-buy="openQuickBuy"
+              />
+            </div>
+          </section>
+        </template>
+
         <div v-else class="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-14 text-center text-muted-foreground">
           <PackageOpen class="h-12 w-12 opacity-60" />
           <p>{{ t('home.featured.empty') }}</p>
         </div>
       </section>
-
-      <!-- 最新动态 -->
-      <section v-if="latestVisible && posts.length" class="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6">
-        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <h2 class="text-[22px] font-extrabold leading-tight">{{ t('home.latest.title') }}</h2>
-        </div>
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <RouterLink
-            v-for="post in posts"
-            :key="post.id"
-            class="block h-full rounded-2xl border bg-card p-[22px] transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]"
-            :to="`/blog/${post.slug}`"
-          >
-            <span class="text-[12.5px] font-semibold text-muted-foreground">{{ formatDate(post.published_at) }}</span>
-            <h3 class="mt-2 line-clamp-2 text-[17px] font-bold">{{ getLocalizedText(post.title) }}</h3>
-            <p class="mt-2 line-clamp-2 text-sm text-muted-foreground">{{ getLocalizedText(post.summary) }}</p>
-            <span class="mt-3.5 inline-flex items-center gap-1.5 text-sm font-bold text-primary">{{ t('blog.readMore') }} <ChevronRight class="h-4 w-4" /></span>
-          </RouterLink>
-        </div>
-      </section>
     </template>
+
+    <!-- 小屏 / 无动态双栏时，最新动态在商品区下方兜底（对齐 classic） -->
+    <section v-if="latestVisible && posts.length" class="mx-auto w-full max-w-[1180px] px-4 pb-6 sm:px-6" :class="showNewsPanel && 'lg:hidden'">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <h2 class="text-[22px] font-extrabold leading-tight">{{ t('home.latest.title') }}</h2>
+        <span class="flex gap-1.5">
+          <RouterLink v-if="blogEnabled" to="/blog" class="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition hover:text-primary">
+            <Newspaper class="h-3.5 w-3.5" aria-hidden="true" />{{ t('nav.blog') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+          </RouterLink>
+          <RouterLink v-if="noticeEnabled" to="/notice" class="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition hover:text-primary">
+            <Bell class="h-3.5 w-3.5" aria-hidden="true" />{{ t('nav.notice') }}<ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+          </RouterLink>
+        </span>
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <RouterLink
+          v-for="post in posts"
+          :key="post.id"
+          class="block h-full rounded-2xl border bg-card p-5 transition hover:-translate-y-[3px] hover:border-hairline-strong hover:shadow-[var(--shadow)]"
+          :to="`/blog/${post.slug}`"
+        >
+          <span class="text-[12.5px] font-semibold text-muted-foreground">{{ formatDate(post.published_at) }}</span>
+          <h3 class="mt-2 line-clamp-2 text-[17px] font-bold">{{ getLocalizedText(post.title) }}</h3>
+          <p class="mt-2 line-clamp-2 text-sm text-muted-foreground">{{ getLocalizedText(post.summary) }}</p>
+          <span class="mt-3.5 inline-flex items-center gap-1.5 text-sm font-bold text-primary">{{ t('blog.readMore') }} <ChevronRight class="h-4 w-4" /></span>
+        </RouterLink>
+      </div>
+    </section>
 
     <ProductQuickBuy
       v-if="quickBuyProduct"
@@ -189,14 +226,14 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, Lock, PackageOpen, PawPrint, Search, SearchX, ShieldCheck, Tag, X, Zap } from 'lucide-vue-next'
+import { Bell, ChevronLeft, ChevronRight, Newspaper, PackageOpen, Search, SearchX, X } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { categoryAPI, postAPI, productAPI } from '../../api'
-import { buildCategoryGroups, type PublicCategory } from '../../utils/category'
+import { createCategoryMap, type PublicCategory } from '../../utils/category'
 import { getImageUrl } from '../../utils/image'
 import { useLocalized } from '../../composables/useProduct'
 import { useProductList } from '../../composables/useProductList'
-import { useProductListGroups } from '../../composables/useProductListGroups'
+import { useProductListGroups, type ProductGroup } from '../../composables/useProductListGroups'
 import { usePageSeo } from '../../composables/usePageSeo'
 import { useAppStore } from '../../stores/app'
 import VaultProductCard from './components/VaultProductCard.vue'
@@ -259,24 +296,29 @@ const resetFilters = () => {
   selectCategory(null)
 }
 
-// ==================== 卡片模式 ====================
+// ==================== 卡片模式：按一级类目分区 ====================
 const products = ref<any[]>([])
 const productsLoading = ref(true)
+const rawCategories = ref<PublicCategory[]>([])
+const categoryMap = computed(() => createCategoryMap(rawCategories.value))
+const productGroups = useProductListGroups(products, categoryMap)
+
+// 大卡占 2 列 2 行，类目商品凑不满两行时旁边会留空，够多才放大首位（对齐 classic）
+const LEAD_MIN_GROUP_SIZE = 7
+
+const groupSlug = (group: ProductGroup) =>
+  group.categoryId ? categoryMap.value.get(group.categoryId)?.slug || '' : ''
+
+// ==================== 最新动态 ====================
 const posts = ref<any[]>([])
-const topCategories = ref<PublicCategory[]>([])
-
-const catName = (cat: PublicCategory) => getLocalizedText(cat.name) || cat.slug || ''
-const catDesc = (cat: PublicCategory) => {
-  const key = `vault.categoryDesc.${cat.slug || ''}`
-  const text = t(key)
-  return text === key ? t('vault.categoryDesc.default') : text
-}
-
 const navBuiltin = computed(() => (appStore.config?.nav_config as { builtin?: Record<string, boolean> } | undefined)?.builtin)
 const blogEnabled = computed(() => navBuiltin.value?.blog !== false)
 const noticeEnabled = computed(() => navBuiltin.value?.notice !== false)
 const latestVisible = computed(() => blogEnabled.value || noticeEnabled.value)
-
+const showNewsPanel = computed(() => latestVisible.value && posts.value.length > 0)
+const leadPost = computed(() => posts.value[0])
+const postTypeIcon = (post: { type?: string }) => (post.type === 'notice' ? Bell : Newspaper)
+const postTypeLabel = (post: { type?: string }) => (post.type === 'notice' ? t('nav.notice') : t('nav.blog'))
 const formatDate = (value: string) => (value ? new Date(value).toLocaleDateString() : '')
 
 // ==================== 公告弹窗（版本化可关闭，两种模式共用） ====================
@@ -294,7 +336,7 @@ const showAnnouncementIfNeeded = () => {
 const loadProducts = async () => {
   productsLoading.value = true
   try {
-    const res = await productAPI.list({ page: 1, page_size: 15 })
+    const res = await productAPI.list({ page: 1, page_size: 48 })
     products.value = res.data.data || []
   } catch (err) {
     console.error('Failed to load products:', err)
@@ -306,7 +348,7 @@ const loadProducts = async () => {
 const loadCategories = async () => {
   try {
     const res = await categoryAPI.list()
-    topCategories.value = buildCategoryGroups(res.data.data || []).slice(0, 10)
+    rawCategories.value = res.data.data || []
   } catch (err) {
     console.error('Failed to load categories:', err)
   }
@@ -315,7 +357,7 @@ const loadCategories = async () => {
 const loadPosts = async () => {
   if (!latestVisible.value) return
   try {
-    const params: Record<string, unknown> = { page: 1, page_size: 3 }
+    const params: Record<string, unknown> = { page: 1, page_size: 4 }
     if (blogEnabled.value && !noticeEnabled.value) params.type = 'blog'
     if (!blogEnabled.value && noticeEnabled.value) params.type = 'notice'
     const res = await postAPI.list(params)
@@ -329,7 +371,7 @@ const loadPosts = async () => {
 const seoCategoryName = computed(() => {
   if (!selectedCategory.value) return ''
   const cat = listCategoryMap.value.get(selectedCategory.value)
-  return cat ? catName(cat) : ''
+  return cat ? getLocalizedText(cat.name) || cat.slug || '' : ''
 })
 usePageSeo({
   canonicalPath: () => route.path,
@@ -343,7 +385,7 @@ usePageSeo({
 onMounted(async () => {
   await appStore.loadConfig()
   if (isListMode.value) {
-    await listInitialize()
+    await Promise.all([listInitialize(), loadPosts()])
   } else {
     await Promise.all([loadProducts(), loadCategories(), loadPosts()])
   }

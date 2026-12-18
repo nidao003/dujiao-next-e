@@ -1,7 +1,9 @@
 <template>
-  <section v-if="showHeroSection" class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
+  <!-- embedded：放进首页双栏网格时去掉外层容器约束并撑满栏高（对齐 classic hero 8/12 栏） -->
+  <section :class="embedded ? 'h-full min-w-0' : 'mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6'">
     <div
       class="vault-hero relative overflow-hidden rounded-3xl shadow-[var(--shadow)]"
+      :class="embedded && 'vault-hero--embedded h-full'"
       @touchstart="onBannerTouchStart"
       @touchend="onBannerTouchEnd"
     >
@@ -38,14 +40,14 @@
       </svg>
 
       <!-- Loading skeleton -->
-      <div v-if="bannerLoading" class="relative flex min-h-[168px] flex-col justify-end gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
+      <div v-if="bannerLoading" class="relative flex h-full min-h-[168px] flex-col justify-end gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
         <div class="h-6 w-24 animate-pulse rounded-full bg-white/30"></div>
         <div class="h-8 w-3/4 max-w-[520px] animate-pulse rounded-lg bg-white/30"></div>
         <div class="h-4 w-1/2 max-w-[360px] animate-pulse rounded bg-white/25"></div>
       </div>
 
       <!-- Content -->
-      <div v-else class="relative flex min-h-[168px] flex-col justify-between gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
+      <div v-else class="relative flex h-full min-h-[168px] flex-col justify-between gap-3 p-5 sm:min-h-[196px] sm:p-7 md:min-h-[216px] md:p-8">
         <div v-if="bannerCount > 1" class="flex items-center justify-end gap-2">
           <button
             type="button"
@@ -69,7 +71,7 @@
           <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/45 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.04em] text-white backdrop-blur-sm">
             <PawPrint class="h-3.5 w-3.5" /> {{ t('vault.hero.badge') }}
           </span>
-          <h2 class="max-w-[18ch] text-[26px] font-extrabold leading-[1.15] text-white sm:text-[32px] md:text-[36px]">{{ heroTitle }}</h2>
+          <h1 class="max-w-[18ch] text-[26px] font-extrabold leading-[1.15] text-white sm:text-[32px] md:text-[36px]">{{ heroTitle }}</h1>
           <p class="line-clamp-2 max-w-[52ch] text-sm leading-relaxed text-white/80 sm:text-[15px]">{{ heroSubtitle }}</p>
 
           <div class="flex flex-wrap items-center gap-3 pt-1.5">
@@ -109,6 +111,8 @@ import { useI18n } from 'vue-i18n'
 import { ArrowRight, ChevronLeft, ChevronRight, PawPrint } from 'lucide-vue-next'
 import { useBannerCarousel } from '../../../composables/useBannerCarousel'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const { t } = useI18n()
 
 const {
@@ -116,7 +120,6 @@ const {
   bannerLoading,
   currentBannerIndex,
   bannerCount,
-  showHeroSection,
   heroTitle,
   heroSubtitle,
   loadBanners,
@@ -175,6 +178,7 @@ onUnmounted(() => stopHeroAutoPlay())
   stroke-linecap: round;
   opacity: 0.85;
 }
+.vault-hero--embedded .vault-hero-cat { width: clamp(120px, 15vw, 184px); }
 @media (max-width: 640px) {
   .vault-hero-cat { right: -38px; opacity: 0.42; }
   .vault-hero-paws { opacity: 0.1; }
