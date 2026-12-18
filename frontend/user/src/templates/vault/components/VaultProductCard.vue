@@ -8,19 +8,16 @@
         <img v-if="coverImage" :src="coverImage" :alt="title" loading="lazy" class="absolute inset-0 h-full w-full object-contain" @error="imageErrored = true" />
         <Package v-else class="relative z-[1] h-[58px] w-[58px] text-white" />
         <PawPrint class="absolute -bottom-2 -right-2 z-[1] h-12 w-12 rotate-[-14deg] text-white/25" aria-hidden="true" />
-        <!-- 商家标签浮层 -->
-        <div v-if="!soldOut && product.tags && product.tags.length" class="absolute right-1.5 top-1.5 z-[3] flex max-w-[80%] flex-wrap justify-end gap-1">
-          <span v-for="(tag, i) in product.tags.slice(0, 2)" :key="i" class="inline-flex max-w-full items-center truncate rounded-full border border-white/25 bg-black/55 px-2 py-[3px] text-[11.5px] font-bold text-white backdrop-blur-sm">{{ tag }}</span>
-        </div>
       </span>
       <div class="flex min-w-0 flex-col gap-0.5 px-1">
-        <span v-if="categoryName" class="truncate text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{{ categoryName }}</span>
-        <h3 class="line-clamp-2 min-h-[2.5em] text-[15px] font-bold leading-[1.28] text-foreground sm:text-base">{{ title }}</h3>
+        <span v-if="categoryName" class="truncate text-[11px] font-bold uppercase tracking-wide text-[color:var(--teal-strong)]">{{ categoryName }}</span>
+        <h3 class="line-clamp-2 min-h-[2.5em] text-base font-extrabold leading-[1.28] text-foreground sm:text-[17px]">{{ title }}</h3>
       </div>
     </div>
 
     <!-- 属性徽章：交付方式 · 购买类型 · 库存 -->
     <div class="mx-1 flex flex-wrap items-center gap-1.5">
+      <span v-for="(tag, i) in (product.tags || []).slice(0, 2)" :key="'tag' + i" class="inline-flex max-w-full items-center truncate rounded-full bg-[#ffb59e] px-2 py-[3px] text-[11.5px] font-bold text-[#173a37]">{{ tag }}</span>
       <span class="inline-flex items-center gap-1 rounded-full bg-[color:var(--teal-soft)] px-2 py-[3px] text-[11.5px] font-bold text-[color:var(--teal-strong)]">
         <component :is="product.fulfillment_type === 'auto' ? Zap : Pencil" class="h-3 w-3" />
         {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
@@ -37,16 +34,16 @@
 
     <div class="mt-auto flex items-end justify-between gap-2 px-1">
       <div class="flex min-w-0 flex-col gap-1">
-        <div class="flex flex-wrap items-baseline gap-x-1.5">
+        <div class="flex flex-nowrap items-baseline gap-x-1.5 whitespace-nowrap">
           <template v-if="exclusivePrice !== null">
-            <span class="text-[22px] font-extrabold leading-none tabular-nums text-[color:var(--gold-strong)]">{{ formatPrice(exclusivePrice, siteCurrency) }}</span>
-            <span class="text-sm font-semibold text-muted-foreground line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
+            <span class="text-[19px] font-extrabold leading-none tabular-nums whitespace-nowrap sm:text-[22px] text-[color:var(--gold-strong)]">{{ formatPrice(exclusivePrice, siteCurrency) }}</span>
+            <span class="whitespace-nowrap text-[13px] font-semibold text-muted-foreground line-through sm:text-sm">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
           </template>
           <template v-else-if="promo">
-            <span class="text-[22px] font-extrabold leading-none tabular-nums text-primary">{{ formatPrice(getPromotionPriceAmount(product), siteCurrency) }}</span>
-            <span class="text-sm font-semibold text-muted-foreground line-through">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
+            <span class="text-[19px] font-extrabold leading-none tabular-nums whitespace-nowrap sm:text-[22px] text-primary">{{ formatPrice(getPromotionPriceAmount(product), siteCurrency) }}</span>
+            <span class="whitespace-nowrap text-[13px] font-semibold text-muted-foreground line-through sm:text-sm">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
           </template>
-          <span v-else class="text-[22px] font-extrabold leading-none tabular-nums text-foreground">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
+          <span v-else class="text-[19px] font-extrabold leading-none tabular-nums whitespace-nowrap sm:text-[22px] text-foreground">{{ formatPrice(product.price_amount, siteCurrency) }}</span>
         </div>
         <span v-if="priceSignal" class="inline-flex w-fit items-center rounded-full px-2 py-[3px] text-[11.5px] font-bold" :class="priceSignal.tone">{{ priceSignal.label }}</span>
       </div>
@@ -54,7 +51,7 @@
       <button
         v-else
         type="button"
-        class="inline-flex flex-none items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[13px] font-bold text-white shadow-sm transition hover:bg-primary/90 active:scale-[0.98]"
+        class="inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-[color:var(--teal)] px-3.5 py-2 text-[13px] font-bold text-[color:var(--on-teal)] shadow-sm transition hover:bg-[color:var(--teal-strong)] active:scale-[0.98] sm:px-4"
         :aria-label="t('products.quickBuyAria')"
         @click.prevent.stop="$emit('quickBuy', product)"
       >
@@ -83,7 +80,7 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
-// 封面渐变：石榴红 / 深青 / 莓果 / 奶油金 / 深青墨，轮换不撞色
+// 封面渐变：蜜桃 / 深青 / 蜜桃红 / 杏色 / 深青墨，轮换不撞色
 const covers = [
   'bg-[linear-gradient(135deg,#ffb59e,var(--red))]',
   'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',

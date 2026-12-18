@@ -86,7 +86,7 @@ const {
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
-// 封面渐变：石榴红 / 深青 / 莓果 / 奶油金 / 深青墨，轮换不撞色
+// 封面渐变：蜜桃 / 深青 / 蜜桃红 / 杏色 / 深青墨，轮换不撞色
 const covers = [
   'bg-[linear-gradient(135deg,#ffb59e,var(--red))]',
   'bg-[linear-gradient(135deg,#1b7f7a,var(--teal))]',
