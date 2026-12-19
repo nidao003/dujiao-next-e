@@ -131,6 +131,7 @@ func (s *Service) collectURLs(ctx context.Context, baseURL string) ([]domain.URL
 		{"/", "daily", "1.0"},
 		{"/products", "daily", "0.9"},
 		{"/beginner", "weekly", "0.8"},
+		{"/reset", "daily", "0.8"},
 		{"/redeem", "weekly", "0.7"},
 		{"/sms", "weekly", "0.7"},
 		{"/ip-check", "weekly", "0.7"},
@@ -256,6 +257,6 @@ func (s *Service) GenerateLLMs(ctx context.Context, baseURL, siteName string) (s
 		}
 		fmt.Fprintf(&b, "- [%s](%s/products/%s)：¥%s\n", title, baseURL, url.PathEscape(prod.Slug), prod.PriceAmount)
 	}
-	fmt.Fprintf(&b, "\n## 入口\n\n- [全部商品](%s/products)\n- [站内兑换](%s/redeem)\n- [接码服务](%s/sms)\n- [公告](%s/notice)\n- [新手模式](%s/beginner)\n- [IP 检测](%s/ip-check)\n- [博客](%s/blog)\n- [Sitemap](%s/sitemap.xml)\n", baseURL, baseURL, baseURL, baseURL, baseURL, baseURL, baseURL, baseURL)
+	fmt.Fprintf(&b, "\n## 入口\n\n- [全部商品](%s/products)\n- [站内兑换](%s/redeem)\n- [接码服务](%s/sms)\n- [公告](%s/notice)\n- [新手模式](%s/beginner)\n- [额度重置雷达](%s/reset)\n- [IP 检测](%s/ip-check)\n- [博客](%s/blog)\n- [Sitemap](%s/sitemap.xml)\n", baseURL, baseURL, baseURL, baseURL, baseURL, baseURL, baseURL, baseURL, baseURL)
 	return b.String(), nil
 }

@@ -6,7 +6,7 @@
   -->
   <section
     v-if="forecast"
-    class="border"
+    class="group relative border transition hover:shadow-md"
     :class="[
       compact ? 'rounded-[20px] p-4 sm:p-5' : 'rounded-[24px] p-5 sm:p-6',
       isVault
@@ -15,6 +15,8 @@
     ]"
     :aria-label="t('codexReset.title')"
   >
+    <!-- 整卡可点进独立重置页；卡内外部链接用 relative z-10 盖在拉伸链接之上 -->
+    <RouterLink to="/reset" class="absolute inset-0 z-0 rounded-[inherit]" :aria-label="t('codexReset.viewDetail')" />
     <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
       <div class="min-w-0">
         <h2
@@ -30,26 +32,8 @@
           </span>
           {{ t('codexReset.title') }}
         </h2>
-        <p class="mt-1 text-[13px] leading-relaxed sm:text-sm" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
-          {{ t('codexReset.subtitle') }}
-        </p>
       </div>
 
-      <!-- 官方信号：有人承诺了重置才出现，窗口过了自动消失（解析层已过滤） -->
-      <a
-        v-if="forecast.commitmentPercent != null"
-        :href="forecast.signalUrl || 'https://codex-reset.com'"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-bold leading-snug transition hover:opacity-85"
-        :class="isVault ? 'bg-[#2f7d5b] text-white' : 'bg-[#3a2c00] text-[#ffd60a]'"
-      >
-        <Megaphone class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          {{ t('codexReset.signal', { percent: forecast.commitmentPercent }) }}
-          <template v-if="signalWindowText">· {{ t('codexReset.signalWindow', { time: signalWindowText }) }}</template>
-        </span>
-      </a>
     </div>
 
     <div class="mt-4 grid grid-cols-2 gap-3">
@@ -69,20 +53,12 @@
       </div>
     </div>
 
-    <p class="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
-      <span v-if="lastResetText">{{ t('codexReset.lastReset', { date: lastResetText }) }}<template v-if="forecast.ageDays != null">（{{ t('codexReset.waited', { days: forecast.ageDays.toFixed(1) }) }}）</template></span>
-      <span aria-hidden="true">·</span>
+    <p class="mt-3 flex items-center gap-2 text-[12.5px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
       <span>{{ t('codexReset.updatedAt', { time: updatedText }) }}</span>
-      <span aria-hidden="true">·</span>
-      <a
-        href="https://codex-reset.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="font-bold underline decoration-dotted underline-offset-2 hover:opacity-80"
-      >Data: codex-reset.com</a>
-    </p>
-    <p class="mt-1 text-[12px] leading-relaxed opacity-75" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
-      {{ t('codexReset.disclaimer') }}
+      <span class="ml-auto inline-flex items-center gap-0.5 font-bold">
+        {{ t('codexReset.viewDetail') }}
+        <ArrowRight class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </span>
     </p>
   </section>
 </template>
@@ -90,7 +66,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Megaphone, Radar } from 'lucide-vue-next'
+import { ArrowRight, Radar } from 'lucide-vue-next'
 import { fetchCodexResetForecast, type CodexResetForecast } from '../utils/codexReset'
 
 const props = withDefaults(defineProps<{ variant?: 'classic' | 'vault'; compact?: boolean }>(), {
@@ -117,14 +93,8 @@ const formatDate = (iso: string | null, options: Intl.DateTimeFormatOptions): st
   return new Intl.DateTimeFormat(locale.value, options).format(date)
 }
 
-const lastResetText = computed(() =>
-  formatDate(forecast.value?.lastResetAt ?? null, { month: 'short', day: 'numeric' }),
-)
 const updatedText = computed(() =>
   formatDate(forecast.value?.updatedAt ?? null, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-)
-const signalWindowText = computed(() =>
-  formatDate(forecast.value?.signalWindowEndAt ?? null, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
 )
 
 onMounted(async () => {

@@ -293,6 +293,12 @@ const router = createRouter({
             component: templateView('Beginner', () => import('../views/Beginner.vue')),
         },
         {
+            // 额度重置独立页：ChatGPT/Codex 概率详情 + Gemini 刷新说明，两站品牌各一份
+            path: '/reset',
+            name: 'reset',
+            component: templateView('Reset', () => import('../views/Reset.vue')),
+        },
+        {
             path: '/notice',
             name: 'notice',
             component: templateView('Notice', noticeViewLoader),

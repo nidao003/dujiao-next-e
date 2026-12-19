@@ -469,6 +469,7 @@ func vaultSeoHeadProvider(settings *settingsapp.Service) func(path string) strin
 			"/products": "全部商品",
 			"/blog":     "博客",
 			"/beginner": "新手模式 · 五步开通 ChatGPT Plus",
+			"/reset":    "额度重置雷达 · ChatGPT/Codex 重置概率与 Gemini 刷新",
 			"/notice":   "公告",
 			"/about":    "关于我们",
 		}
@@ -478,6 +479,9 @@ func vaultSeoHeadProvider(settings *settingsapp.Service) func(path string) strin
 		}
 		if path == "/beginner" {
 			desc = "第一次用 ChatGPT？订订猫新手模式五步带你走完：装网络、查环境、备账号、登录、开通 Plus，零基础几分钟搞定。"
+		}
+		if path == "/reset" {
+			desc = "ChatGPT / Codex 额度下一次全局重置大概什么时候来？未来 24/48 小时重置概率、官方信号与上次重置时间，附 Gemini 额度刷新规则说明。"
 		}
 
 		var b strings.Builder
