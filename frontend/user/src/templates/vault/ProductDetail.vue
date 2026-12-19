@@ -187,6 +187,9 @@
         </div>
       </section>
 
+      <!-- ChatGPT/Codex 商品页：购买区之后、详情之前展示额度重置概率 -->
+      <CodexResetCard v-if="isCodexResetProduct(product.slug)" variant="vault" compact class="mt-6" />
+
       <!-- 描述 / 详情 -->
       <section v-if="getLocalizedText(product.description) || product.content" class="py-9">
         <div class="mb-[22px] mt-3 flex gap-[26px] border-b-2">
@@ -263,6 +266,8 @@ import { Button } from '@/components/ui/button'
 import { processHtmlForDisplay } from '../../utils/content'
 import { useProductDetail } from '../../composables/useProductDetail'
 import VaultProductMobileBar from './components/VaultProductMobileBar.vue'
+import CodexResetCard from '../../components/CodexResetCard.vue'
+import { isCodexResetProduct } from '../../utils/codexReset'
 
 const { t } = useI18n()
 

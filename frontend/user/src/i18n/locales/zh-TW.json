@@ -281,6 +281,18 @@
     "entryStep4": "登入",
     "entryStep5": "開 Plus"
   },
+  "codexReset": {
+    "title": "ChatGPT / Codex 額度重置雷達",
+    "subtitle": "額度用完了別乾等：下一次全局重置大概什麼時候來，看這裡。",
+    "next24h": "未來 24 小時重置機率",
+    "next48h": "未來 48 小時重置機率",
+    "signal": "官方訊號：已承諾重置，窗口內約 {percent}%",
+    "signalWindow": "預計 {time} 前",
+    "lastReset": "上次重置 {date}",
+    "waited": "已等 {days} 天",
+    "updatedAt": "更新於 {time}",
+    "disclaimer": "非官方 · 試驗性預測：按歷史重置節奏估算，僅供參考，不保證重置時間；額度不夠用時也可以直接充值續上。"
+  },
   "atelier": {
     "trustAuto": "7×24h 自動化秒級交付",
     "autoShort": "自動交付",

@@ -281,6 +281,18 @@
     "entryStep4": "Log in",
     "entryStep5": "Plus"
   },
+  "codexReset": {
+    "title": "ChatGPT / Codex quota reset radar",
+    "subtitle": "Out of quota? See when the next global reset is likely to land.",
+    "next24h": "Reset chance in next 24h",
+    "next48h": "Reset chance in next 48h",
+    "signal": "Official signal: reset promised, ~{percent}% in window",
+    "signalWindow": "by {time}",
+    "lastReset": "Last reset {date}",
+    "waited": "waiting {days}d",
+    "updatedAt": "Updated {time}",
+    "disclaimer": "Unofficial, experimental forecast based on historical reset cadence. For reference only — no reset time is guaranteed."
+  },
   "atelier": {
     "trustAuto": "24/7 automated instant delivery",
     "autoShort": "Auto Delivery",

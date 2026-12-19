@@ -98,6 +98,8 @@
     <section class="relative z-10" :class="showHeroSection ? 'pt-4' : 'pt-24'">
       <div class="container mx-auto px-4">
         <BeginnerEntryCard variant="classic" />
+        <!-- 额度重置雷达：新手卡下方、商品区上方；数据拉不到整卡隐藏不占位 -->
+        <CodexResetCard variant="classic" class="mt-4" />
       </div>
     </section>
 
@@ -168,6 +170,7 @@ import { usePageSeo } from '../composables/usePageSeo'
 import { useAppStore } from '../stores/app'
 import ProductCatalog from '../components/ProductCatalog.vue'
 import BeginnerEntryCard from '../components/BeginnerEntryCard.vue'
+import CodexResetCard from '../components/CodexResetCard.vue'
 import AnnouncementModal from '../components/AnnouncementModal.vue'
 import { useAnnouncement, type HomeAnnouncement } from '../composables/useAnnouncement'
 

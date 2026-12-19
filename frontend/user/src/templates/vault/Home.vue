@@ -60,6 +60,8 @@
     <!-- 新手引导入口：hero 正下方整宽一条，小白先分流、老用户可关闭（见 BeginnerEntryCard） -->
     <section class="mx-auto w-full max-w-[1180px] px-4 pt-4 sm:px-6">
       <BeginnerEntryCard variant="vault" />
+      <!-- 额度重置雷达：新手卡下方、商品区上方；数据拉不到整卡隐藏不占位 -->
+      <CodexResetCard variant="vault" class="mt-4" />
     </section>
 
     <!-- ==================== 列表模式 ==================== -->
@@ -246,6 +248,7 @@ import VaultProductListItem from './components/VaultProductListItem.vue'
 import VaultCategorySidebar from './components/VaultCategorySidebar.vue'
 import VaultBannerHero from './components/VaultBannerHero.vue'
 import BeginnerEntryCard from '../../components/BeginnerEntryCard.vue'
+import CodexResetCard from '../../components/CodexResetCard.vue'
 import ProductQuickBuy from '../../components/ProductQuickBuy.vue'
 import AnnouncementModal from '../../components/AnnouncementModal.vue'
 import { useAnnouncement, type HomeAnnouncement } from '../../composables/useAnnouncement'
