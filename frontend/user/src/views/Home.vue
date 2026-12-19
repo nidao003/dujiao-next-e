@@ -27,13 +27,6 @@
             >
               {{ heroPrimaryButtonText }}
             </button>
-            <!-- 新手模式入口（鸭黄）：第一次来的小白从这里走五步向导 -->
-            <router-link
-              to="/beginner"
-              class="inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-[#ffc61a] px-4 text-sm font-bold text-[#3a2c00] transition hover:bg-[#f5b301] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:h-10 md:px-5"
-            >
-              <Sprout class="h-4 w-4" aria-hidden="true" />{{ t('beginner.entry') }}
-            </router-link>
           </div>
 
           <!-- 当前项是一条随自动轮播走完的进度条 -->
@@ -101,20 +94,10 @@
       </div>
     </section>
 
-    <!-- 无 banner 时的新手模式兜底入口（有 banner 时入口在 hero 按钮旁） -->
-    <section v-if="!showHeroSection" class="relative z-10 pt-24">
+    <!-- 新手引导入口：hero 正下方整宽一条，小白先分流、老用户可关闭（见 BeginnerEntryCard） -->
+    <section class="relative z-10" :class="showHeroSection ? 'pt-4' : 'pt-24'">
       <div class="container mx-auto px-4">
-        <router-link
-          to="/beginner"
-          class="flex items-center gap-3 rounded-[22px] bg-[#fff6dd] p-5 transition hover:bg-[#ffedb8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#92600a]"
-        >
-          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#ffc61a] text-[#3a2c00]"><Sprout class="h-5 w-5" aria-hidden="true" /></span>
-          <span class="min-w-0">
-            <span class="block text-[16px] font-extrabold text-[#3a2c00]">{{ t('beginner.entry') }}</span>
-            <span class="mt-0.5 block text-sm text-[#92600a]">{{ t('beginner.entryDesc') }}</span>
-          </span>
-          <ChevronRight class="ml-auto h-5 w-5 shrink-0 text-[#92600a]" aria-hidden="true" />
-        </router-link>
+        <BeginnerEntryCard variant="classic" />
       </div>
     </section>
 
@@ -175,7 +158,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Bell, ChevronRight, Newspaper, Sprout } from 'lucide-vue-next'
+import { Bell, ChevronRight, Newspaper } from 'lucide-vue-next'
 import { postAPI } from '../api'
 import { Badge } from '../components/ui/badge'
 import { getImageUrl } from '../utils/image'
@@ -184,6 +167,7 @@ import { useBannerCarousel } from '../composables/useBannerCarousel'
 import { usePageSeo } from '../composables/usePageSeo'
 import { useAppStore } from '../stores/app'
 import ProductCatalog from '../components/ProductCatalog.vue'
+import BeginnerEntryCard from '../components/BeginnerEntryCard.vue'
 import AnnouncementModal from '../components/AnnouncementModal.vue'
 import { useAnnouncement, type HomeAnnouncement } from '../composables/useAnnouncement'
 
