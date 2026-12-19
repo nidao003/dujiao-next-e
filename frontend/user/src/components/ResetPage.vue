@@ -49,7 +49,7 @@
         </div>
 
         <p v-if="forecast.commitmentPercent != null" class="mt-3 text-[13px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
-          {{ t('resetPage.commitmentNote') }}
+          {{ t('resetPage.commitmentNote', { p24: forecast.prob24h, p48: forecast.prob48h }) }}
           <a v-if="forecast.signalUrl" :href="forecast.signalUrl" target="_blank" rel="noopener noreferrer" class="font-bold underline decoration-dotted underline-offset-2">{{ t('resetPage.signalSource') }}</a>
         </p>
 

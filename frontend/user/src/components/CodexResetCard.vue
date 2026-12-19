@@ -53,6 +53,10 @@
       </div>
     </div>
 
+    <p v-if="forecast.commitmentPercent != null" class="mt-2.5 text-[12px] leading-relaxed opacity-75" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+      {{ t('codexReset.cadenceRef', { p24: forecast.prob24h, p48: forecast.prob48h }) }}
+    </p>
+
     <p class="mt-3 flex items-center gap-2 text-[12.5px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
       <span>{{ t('codexReset.updatedAt', { time: updatedText }) }}</span>
       <span class="ml-auto inline-flex items-center gap-0.5 font-bold">

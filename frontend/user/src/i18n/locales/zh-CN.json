@@ -294,7 +294,8 @@
     "disclaimer": "非官方 · 试验性预测：按历史重置节奏估算，仅供参考，不保证重置时间；额度不够用时也可以直接充值续上。",
     "viewDetail": "查看重置详情",
     "commitmentChance": "官方承诺窗口内重置概率",
-    "commitmentBy": "官方已承诺重置 · 预计 {time} 前"
+    "commitmentBy": "官方已承诺重置 · 预计 {time} 前",
+    "cadenceRef": "历史节奏参考（未计入官方承诺）：24 小时 {p24}% · 48 小时 {p48}%"
   },
   "resetPage": {
     "pageTitle": "额度重置雷达",
@@ -338,7 +339,7 @@
     "agyLast": "上次全员重置：{date}（已等 {days} 天）",
     "agyStats": "历史共 {total} 次 · 间隔中位数 {median} 天",
     "agyNone": "暂时拉不到历史数据，稍后再来看看。",
-    "commitmentNote": "上方为官方承诺窗口概率。历史节奏模型概率未计入官方信号，为避免两套口径打架，承诺期内不并排展示。",
+    "commitmentNote": "上方为官方承诺窗口概率，以它为准。历史节奏参考（未计入官方信号）：24 小时 {p24}% · 48 小时 {p48}%，只作背景，不与承诺概率合并。",
     "signalSource": "查看官方信号"
   },
   "atelier": {
