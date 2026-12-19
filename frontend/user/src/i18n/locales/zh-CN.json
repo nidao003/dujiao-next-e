@@ -292,19 +292,21 @@
     "waited": "已等 {days} 天",
     "updatedAt": "更新于 {time}",
     "disclaimer": "非官方 · 试验性预测：按历史重置节奏估算，仅供参考，不保证重置时间；额度不够用时也可以直接充值续上。",
-    "viewDetail": "查看重置详情"
+    "viewDetail": "查看重置详情",
+    "commitmentChance": "官方承诺窗口内重置概率",
+    "commitmentBy": "官方已承诺重置 · 预计 {time} 前"
   },
   "resetPage": {
     "pageTitle": "额度重置雷达",
     "pageSubtitle": "ChatGPT / Codex 下一次全局重置大概什么时候来，Gemini 额度又怎么刷新，一页看清。",
     "codexTitle": "ChatGPT / Codex 全局重置",
-    "codexDesc": "OpenAI 不定期给全部用户恢复额度。下面的概率按历史重置节奏估算，官方有人承诺时会单独标出。",
+    "codexDesc": "OpenAI 不定期给全部用户恢复额度。有官方承诺时，以承诺窗口概率为准；没有时，按历史重置节奏估算未来 24 / 48 小时概率。",
     "confidence": "模型信心：{level}",
     "lastResetFull": "上次重置：{date}（已等 {days} 天）",
     "signalTitle": "官方信号",
     "signalNone": "目前没有官方承诺信号，按历史节奏概率等待即可。",
     "howTitle": "概率怎么来的",
-    "howDesc": "按历次全局重置的间隔节奏估算未来 24 / 48 小时内重置的可能性；官方承诺信号出现时，窗口内概率会单独给出。概率不是保证，实际以你账号里显示的用量为准。",
+    "howDesc": "没有官方承诺时，按历次全局重置的间隔节奏估算未来 24 / 48 小时概率；官方已承诺时，只看承诺窗口概率。概率不是保证，实际以你账号里显示的用量为准。",
     "loadFail": "重置数据暂时拉不到，稍后再来看看。额度不够用时也可以直接充值续上。",
     "geminiTitle": "Gemini 额度刷新",
     "geminiDesc": "Gemini 没有「全局重置」这回事：额度按算力计算，每 5 小时刷新一次，直到用满每周上限。",
@@ -335,7 +337,9 @@
     "agyDesc": "Gemini 还有一种「全局重置」：Antigravity 团队不定期在 X 宣布为所有人恢复 Gemini 额度，没有固定日程，也不公布概率。下面是已核实的历史节奏。",
     "agyLast": "上次全员重置：{date}（已等 {days} 天）",
     "agyStats": "历史共 {total} 次 · 间隔中位数 {median} 天",
-    "agyNone": "暂时拉不到历史数据，稍后再来看看。"
+    "agyNone": "暂时拉不到历史数据，稍后再来看看。",
+    "commitmentNote": "上方为官方承诺窗口概率。历史节奏模型概率未计入官方信号，为避免两套口径打架，承诺期内不并排展示。",
+    "signalSource": "查看官方信号"
   },
   "atelier": {
     "trustAuto": "7×24h 自动化秒级交付",

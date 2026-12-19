@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCodexResetProduct, parseCodexResetForecast } from '../src/utils/codexReset.ts'
+import { codexResetDisplayStats, isCodexResetProduct, parseCodexResetForecast } from '../src/utils/codexReset.ts'
 
 const NOW = Date.parse('2026-12-19T07:30:00.000Z')
 
@@ -54,4 +54,16 @@ test('only ChatGPT / Codex products show the reset card', () => {
   assert.equal(isCodexResetProduct('claude-pro'), false)
   assert.equal(isCodexResetProduct('gemini-pro-5tb'), false)
   assert.equal(isCodexResetProduct(null), false)
+})
+
+test('display stats: commitment replaces model probabilities, never side by side', () => {
+  const f = parseCodexResetForecast(sample, NOW)
+  assert.ok(f)
+  assert.deepEqual(codexResetDisplayStats(f), [{ kind: 'commitment', percent: 93 }])
+  const noSignal = parseCodexResetForecast({ ...sample, official_signal: null }, NOW)
+  assert.ok(noSignal)
+  assert.deepEqual(codexResetDisplayStats(noSignal), [
+    { kind: 'next24h', percent: 10 },
+    { kind: 'next48h', percent: 19 },
+  ])
 })

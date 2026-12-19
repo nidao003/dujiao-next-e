@@ -292,19 +292,21 @@
     "waited": "已等 {days} 天",
     "updatedAt": "更新於 {time}",
     "disclaimer": "非官方 · 試驗性預測：按歷史重置節奏估算，僅供參考，不保證重置時間；額度不夠用時也可以直接充值續上。",
-    "viewDetail": "查看重置詳情"
+    "viewDetail": "查看重置詳情",
+    "commitmentChance": "官方承諾窗口內重置機率",
+    "commitmentBy": "官方已承諾重置 · 預計 {time} 前"
   },
   "resetPage": {
     "pageTitle": "額度重置雷達",
     "pageSubtitle": "ChatGPT / Codex 下一次全局重置大概什麼時候來，Gemini 額度又怎麼刷新，一頁看清。",
     "codexTitle": "ChatGPT / Codex 全局重置",
-    "codexDesc": "OpenAI 不定期給全部用戶恢復額度。下面的機率按歷史重置節奏估算，官方有人承諾時會單獨標出。",
+    "codexDesc": "OpenAI 不定期給全部用戶恢復額度。有官方承諾時，以承諾窗口機率為準；沒有時，按歷史重置節奏估算未來 24 / 48 小時機率。",
     "confidence": "模型信心：{level}",
     "lastResetFull": "上次重置：{date}（已等 {days} 天）",
     "signalTitle": "官方訊號",
     "signalNone": "目前沒有官方承諾訊號，按歷史節奏機率等待即可。",
     "howTitle": "機率怎麼來的",
-    "howDesc": "按歷次全局重置的間隔節奏估算未來 24 / 48 小時內重置的可能性；官方承諾訊號出現時，窗口內機率會單獨給出。機率不是保證，實際以你帳號裡顯示的用量為準。",
+    "howDesc": "沒有官方承諾時，按歷次全局重置的間隔節奏估算未來 24 / 48 小時機率；官方已承諾時，只看承諾窗口機率。機率不是保證，實際以你帳號裡顯示的用量為準。",
     "loadFail": "重置資料暫時拉不到，稍後再來看看。額度不夠用時也可以直接充值續上。",
     "geminiTitle": "Gemini 額度刷新",
     "geminiDesc": "Gemini 沒有「全局重置」這回事：額度按算力計算，每 5 小時刷新一次，直到用滿每週上限。",
@@ -335,7 +337,9 @@
     "agyDesc": "Gemini 還有一種「全局重置」：Antigravity 團隊不定期在 X 宣布為所有人恢復 Gemini 額度，沒有固定日程，也不公布機率。下面是已核實的歷史節奏。",
     "agyLast": "上次全員重置：{date}（已等 {days} 天）",
     "agyStats": "歷史共 {total} 次 · 間隔中位數 {median} 天",
-    "agyNone": "暫時拉不到歷史資料，稍後再來看看。"
+    "agyNone": "暫時拉不到歷史資料，稍後再來看看。",
+    "commitmentNote": "上方為官方承諾窗口機率。歷史節奏模型機率未計入官方訊號，為避免兩套口徑打架，承諾期內不並排展示。",
+    "signalSource": "查看官方訊號"
   },
   "atelier": {
     "trustAuto": "7×24h 自動化秒級交付",

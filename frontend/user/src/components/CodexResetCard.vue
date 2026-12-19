@@ -36,7 +36,7 @@
 
     </div>
 
-    <div class="mt-4 grid grid-cols-2 gap-3">
+    <div class="mt-4 grid gap-3" :class="stats.length === 1 ? 'grid-cols-1' : 'grid-cols-2'">
       <div v-for="stat in stats" :key="stat.label" class="rounded-2xl bg-white/75 px-4 py-3">
         <div class="text-[12.5px] font-bold" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">{{ stat.label }}</div>
         <div class="mt-0.5 flex items-baseline gap-1">
@@ -67,7 +67,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, Radar } from 'lucide-vue-next'
-import { fetchCodexResetForecast, type CodexResetForecast } from '../utils/codexReset'
+import { codexResetDisplayStats, fetchCodexResetForecast, type CodexResetForecast } from '../utils/codexReset'
 
 const props = withDefaults(defineProps<{ variant?: 'classic' | 'vault'; compact?: boolean }>(), {
   variant: 'classic',
@@ -80,11 +80,20 @@ const forecast = ref<CodexResetForecast | null>(null)
 
 const stats = computed(() => {
   if (!forecast.value) return []
-  return [
-    { label: t('codexReset.next24h'), percent: forecast.value.prob24h },
-    { label: t('codexReset.next48h'), percent: forecast.value.prob48h },
-  ]
+  return codexResetDisplayStats(forecast.value).map((stat) => ({
+    percent: stat.percent,
+    label:
+      stat.kind === 'commitment'
+        ? signalWindowText.value
+          ? t('codexReset.commitmentBy', { time: signalWindowText.value })
+          : t('codexReset.commitmentChance')
+        : t(`codexReset.${stat.kind}`),
+  }))
 })
+
+const signalWindowText = computed(() =>
+  formatDate(forecast.value?.signalWindowEndAt ?? null, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+)
 
 const formatDate = (iso: string | null, options: Intl.DateTimeFormatOptions): string => {
   if (!iso) return ''

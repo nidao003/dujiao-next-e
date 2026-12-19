@@ -31,25 +31,11 @@
       <p class="mt-2 text-[14.5px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">{{ t('resetPage.codexDesc') }}</p>
 
       <template v-if="forecast">
-        <a
-          v-if="forecast.commitmentPercent != null"
-          :href="forecast.signalUrl || 'https://codex-reset.com'"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="mt-5 flex items-center gap-2 rounded-2xl px-4 py-3.5 text-[15px] font-bold leading-snug transition hover:opacity-90"
-          :class="isVault ? 'bg-[#2f7d5b] text-white' : 'bg-[#3a2c00] text-[#ffd60a]'"
-        >
-          <Megaphone class="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>
-            {{ t('codexReset.signal', { percent: forecast.commitmentPercent }) }}
-            <template v-if="signalWindowText">· {{ t('codexReset.signalWindow', { time: signalWindowText }) }}</template>
-          </span>
-        </a>
-        <p v-else class="mt-5 rounded-2xl bg-white/70 px-4 py-3 text-[14px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+        <p v-if="forecast.commitmentPercent == null" class="mt-5 rounded-2xl bg-white/70 px-4 py-3 text-[14px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
           <span class="font-bold">{{ t('resetPage.signalTitle') }}：</span>{{ t('resetPage.signalNone') }}
         </p>
 
-        <div class="mt-4 grid grid-cols-2 gap-3">
+        <div class="mt-4 grid gap-3" :class="stats.length === 1 ? 'grid-cols-1' : 'grid-cols-2'">
           <div v-for="stat in stats" :key="stat.label" class="rounded-2xl bg-white/80 px-4 py-4 sm:px-5">
             <div class="text-[13px] font-bold" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">{{ stat.label }}</div>
             <div class="mt-1 flex items-baseline gap-1">
@@ -62,9 +48,14 @@
           </div>
         </div>
 
+        <p v-if="forecast.commitmentPercent != null" class="mt-3 text-[13px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+          {{ t('resetPage.commitmentNote') }}
+          <a v-if="forecast.signalUrl" :href="forecast.signalUrl" target="_blank" rel="noopener noreferrer" class="font-bold underline decoration-dotted underline-offset-2">{{ t('resetPage.signalSource') }}</a>
+        </p>
+
         <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13.5px] leading-relaxed" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
           <span v-if="lastResetText">{{ t('resetPage.lastResetFull', { date: lastResetText, days: forecast.ageDays?.toFixed(1) ?? '—' }) }}</span>
-          <span v-if="forecast.confidence">{{ t('resetPage.confidence', { level: forecast.confidence }) }}</span>
+          <span v-if="forecast.confidence && forecast.commitmentPercent == null">{{ t('resetPage.confidence', { level: forecast.confidence }) }}</span>
           <span>{{ t('codexReset.updatedAt', { time: updatedText }) }}</span>
         </div>
       </template>
@@ -145,8 +136,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, Check, ExternalLink, Megaphone, Radar, Sparkles } from 'lucide-vue-next'
+import { ArrowRight, Check, ExternalLink, Radar, Sparkles } from 'lucide-vue-next'
 import {
+  codexResetDisplayStats,
   fetchAntigravityReset,
   fetchCodexResetForecast,
   type AntigravityReset,
@@ -163,10 +155,15 @@ const agy = ref<AntigravityReset | null>(null)
 
 const stats = computed(() => {
   if (!forecast.value) return []
-  return [
-    { label: t('codexReset.next24h'), percent: forecast.value.prob24h },
-    { label: t('codexReset.next48h'), percent: forecast.value.prob48h },
-  ]
+  return codexResetDisplayStats(forecast.value).map((stat) => ({
+    percent: stat.percent,
+    label:
+      stat.kind === 'commitment'
+        ? signalWindowText.value
+          ? t('codexReset.commitmentBy', { time: signalWindowText.value })
+          : t('codexReset.commitmentChance')
+        : t(`codexReset.${stat.kind}`),
+  }))
 })
 
 const geminiPoints = computed<string[]>(() => {
