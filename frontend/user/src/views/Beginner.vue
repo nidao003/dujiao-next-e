@@ -1,6 +1,6 @@
 <template>
   <!-- 新手模式（classic / 充鸭鸭）：一页向导，用户始终停留本页，外部/站内操作链接全部新页面打开 -->
-  <div class="duck-beginner mx-auto w-full max-w-[760px] px-4 py-6 pt-28 sm:px-6 sm:py-10 sm:pt-28">
+  <div class="duck-beginner mx-auto w-full max-w-[760px] px-3 py-5 pt-28 sm:px-6 sm:py-10 sm:pt-28">
     <!-- 头部 -->
     <div class="text-center">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--duck-soft)] px-3.5 py-1.5 text-[13px] font-bold text-[color:var(--duck-strong)]">
@@ -26,10 +26,10 @@
       <p class="mt-2 text-center text-[13px] font-semibold text-muted-foreground">{{ t('beginner.stepLabel', { n: step }) }}</p>
     </div>
 
-    <div class="mt-5 rounded-3xl border bg-card p-5 shadow-[var(--shadow-sm)] sm:p-8">
+    <div class="mt-5 rounded-3xl border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-8">
       <!-- 第 1 步：有没有 VPN -->
       <section v-if="step === 1">
-        <h2 class="text-[22px] font-extrabold leading-snug">{{ t('beginner.s1Title') }}</h2>
+        <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s1Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s1Desc') }}</p>
 
         <div v-if="!showVpnList" class="mt-6 grid gap-3 sm:grid-cols-2">
@@ -47,7 +47,7 @@
             <article
               v-for="(vpn, idx) in vpns"
               :key="vpn.name"
-              class="rounded-3xl border-2 p-5 transition-colors"
+              class="rounded-3xl border-2 p-4 sm:p-5 transition-colors"
               :class="idx === 0 ? 'border-[color:var(--duck)] bg-[color:var(--duck-soft)]' : 'border-[color:var(--border)] bg-card'"
             >
               <div class="flex flex-wrap items-center gap-2">
@@ -66,7 +66,7 @@
                 :href="vpn.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-bold transition sm:w-auto"
+                class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl px-5 py-3 text-[15px] font-bold transition sm:w-auto"
                 :class="idx === 0 ? 'bg-[color:var(--duck)] text-[color:var(--duck-ink)] hover:bg-[color:var(--duck-hover)]' : 'border-2 border-[color:var(--duck)] text-[color:var(--duck-strong)] hover:bg-[color:var(--duck-soft)]'"
               >
                 {{ t('beginner.openSite') }} <ExternalLink class="h-4 w-4" />
@@ -74,7 +74,7 @@
             </article>
           </div>
 
-          <article class="mt-3 rounded-3xl border-2 border-dashed border-[color:var(--duck)] bg-card p-5">
+          <article class="mt-3 rounded-3xl border-2 border-dashed border-[color:var(--duck)] bg-card p-4 sm:p-5">
             <div class="flex flex-wrap items-center gap-2">
               <Home class="h-6 w-6 shrink-0 text-[color:var(--duck)]" />
               <h3 class="text-[18px] font-extrabold">{{ t('beginner.homeTitle') }}</h3>
@@ -90,23 +90,23 @@
             <p class="mt-3 flex gap-1.5 rounded-2xl bg-[color:var(--duck-soft)] px-3.5 py-3 text-[14px] font-semibold leading-relaxed text-[color:var(--duck-strong)]">
               <Info class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ t('beginner.homeWarn') }}</span>
             </p>
-            <a href="https://sufe.us/register?code=nTTVDxLI" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto">
+            <a href="https://sufe.us/register?code=nTTVDxLI" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto">
               {{ t('beginner.openSite') }} <ExternalLink class="h-4 w-4" />
             </a>
           </article>
 
 
-          <article class="mt-3 rounded-3xl border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] p-5">
+          <article class="mt-3 rounded-3xl border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] p-4 sm:p-5">
             <div class="flex flex-wrap items-center gap-2">
               <MessageSquareText class="h-6 w-6 shrink-0 text-[color:var(--duck-strong)]" />
               <h3 class="text-[18px] font-extrabold">{{ t('beginner.supportTitle') }}</h3>
             </div>
             <p class="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{{ t('beginner.supportDesc') }}</p>
-            <div class="mt-4 flex flex-wrap gap-3">
-              <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl bg-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)] sm:w-auto">
                 {{ t('beginner.supportTg') }} <ExternalLink class="h-4 w-4" />
               </a>
-              <a href="mailto:support@tyforge.com" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] bg-card px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+              <a href="mailto:support@tyforge.com" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] bg-card px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto">
                 support@tyforge.com
               </a>
             </div>
@@ -114,17 +114,17 @@
           <p class="mt-4 text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.s1Note') }}</p>
           <label class="mt-5 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border bg-[color:var(--surface-2)] px-4 py-3">
             <input v-model="vpnDone" type="checkbox" class="h-6 w-6 shrink-0 accent-[#e8930c]" />
-            <span class="text-[15px] font-semibold">{{ t('beginner.s1Check') }}</span>
+            <span class="min-w-0 text-[15px] font-semibold leading-relaxed">{{ t('beginner.s1Check') }}</span>
           </label>
         </template>
       </section>
 
       <!-- 第 2 步：检测当前环境 -->
       <section v-else-if="step === 2">
-        <h2 class="text-[22px] font-extrabold leading-snug">{{ t('beginner.s2Title') }}</h2>
+        <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s2Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s2Desc') }}</p>
 
-        <div class="mt-6 rounded-3xl bg-[color:var(--duck-soft)] p-5 text-center">
+        <div class="mt-6 rounded-3xl bg-[color:var(--duck-soft)] p-4 text-center sm:p-5">
           <template v-if="ipLoading">
             <Loader2 class="mx-auto h-7 w-7 animate-spin text-[color:var(--duck)]" />
             <p class="mt-2 text-[15px] font-semibold text-muted-foreground">{{ t('beginner.s2Checking') }}</p>
@@ -142,11 +142,11 @@
           <p v-else class="mx-auto max-w-[52ch] text-[15px] leading-relaxed">{{ t('beginner.s2Unknown') }}</p>
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-3">
-          <button type="button" class="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:flex-none" @click="checkIp">
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <button type="button" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto" @click="checkIp">
             <RefreshCw class="h-4 w-4" /> {{ t('beginner.s2Recheck') }}
           </button>
-          <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full border px-5 py-3 text-[15px] font-bold transition hover:bg-[color:var(--surface-2)] sm:flex-none">
+          <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border px-5 py-3 text-[15px] font-bold transition hover:bg-[color:var(--surface-2)] sm:w-auto">
             {{ t('beginner.s2Full') }} <ExternalLink class="h-4 w-4" />
           </a>
         </div>
@@ -159,7 +159,7 @@
           </span>
         </a>
 
-        <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="mt-3 flex min-h-[48px] items-center gap-2.5 rounded-full border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] px-4 py-2.5 text-[14px] font-bold text-[color:var(--duck-strong)] transition hover:bg-card">
+        <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="mt-3 flex min-h-[48px] items-center gap-2.5 rounded-2xl border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] px-4 py-2.5 text-[14px] font-bold text-[color:var(--duck-strong)] transition hover:bg-card">
           <MessageSquareText class="h-5 w-5 shrink-0" />
           <span class="min-w-0">{{ t('beginner.supportShort') }}</span>
           <ExternalLink class="ml-auto h-4 w-4 shrink-0" />
@@ -168,31 +168,12 @@
 
       <!-- 第 3 步：账号二选一 -->
       <section v-else-if="step === 3">
-        <h2 class="text-[22px] font-extrabold leading-snug">{{ t('beginner.s3Title') }}</h2>
+        <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s3Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s3Desc') }}</p>
 
         <div class="mt-6 space-y-3">
           <div
-            class="rounded-3xl border-2 p-5 transition-colors"
-            :class="accountChoice === 'ready' ? 'border-[color:var(--duck)] bg-[color:var(--duck-soft)]' : 'border-[color:var(--border)]'"
-          >
-            <button type="button" class="flex w-full items-start gap-3 text-left" @click="accountChoice = 'ready'">
-              <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2" :class="accountChoice === 'ready' ? 'border-[color:var(--duck)] bg-[color:var(--duck)] text-[color:var(--duck-ink)]' : 'border-[color:var(--border-strong)] text-transparent'"><Check class="h-4 w-4" /></span>
-              <span>
-                <span class="block text-[17px] font-extrabold">{{ t('beginner.s3A') }}</span>
-                <span class="mt-0.5 block text-[14px] text-muted-foreground">{{ t('beginner.s3ADesc') }}</span>
-              </span>
-            </button>
-            <template v-if="accountChoice === 'ready'">
-              <p class="mt-4 rounded-2xl bg-card px-4 py-3 text-[14px] leading-relaxed text-muted-foreground">{{ t('beginner.s3APlaceholder') }}</p>
-              <a :href="plusUrl" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-card">
-                {{ t('beginner.s3APlus') }} <ExternalLink class="h-4 w-4" />
-              </a>
-            </template>
-          </div>
-
-          <div
-            class="rounded-3xl border-2 p-5 transition-colors"
+            class="rounded-3xl border-2 p-4 sm:p-5 transition-colors"
             :class="accountChoice === 'self' ? 'border-[color:var(--duck)] bg-[color:var(--duck-soft)]' : 'border-[color:var(--border)]'"
           >
             <button type="button" class="flex w-full items-start gap-3 text-left" @click="accountChoice = 'self'">
@@ -209,14 +190,33 @@
                   <span>{{ t(`beginner.s3B${n}`) }}</span>
                 </li>
               </ol>
-              <div class="mt-4 flex flex-wrap gap-3">
-                <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-full bg-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)] sm:flex-none">
+              <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[52px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl bg-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)] sm:w-auto">
                   {{ t('beginner.s3OpenChatgpt') }} <ExternalLink class="h-4 w-4" />
                 </a>
-                <a href="/sms" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] bg-card px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:flex-none">
+                <a href="/sms" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[52px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] bg-card px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto">
                   {{ t('beginner.s3Sms') }} <ExternalLink class="h-4 w-4" />
                 </a>
               </div>
+            </template>
+          </div>
+
+          <div
+            class="rounded-3xl border-2 p-4 sm:p-5 transition-colors"
+            :class="accountChoice === 'ready' ? 'border-[color:var(--duck)] bg-[color:var(--duck-soft)]' : 'border-[color:var(--border)]'"
+          >
+            <button type="button" class="flex w-full items-start gap-3 text-left" @click="accountChoice = 'ready'">
+              <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2" :class="accountChoice === 'ready' ? 'border-[color:var(--duck)] bg-[color:var(--duck)] text-[color:var(--duck-ink)]' : 'border-[color:var(--border-strong)] text-transparent'"><Check class="h-4 w-4" /></span>
+              <span>
+                <span class="block text-[17px] font-extrabold">{{ t('beginner.s3A') }}</span>
+                <span class="mt-0.5 block text-[14px] text-muted-foreground">{{ t('beginner.s3ADesc') }}</span>
+              </span>
+            </button>
+            <template v-if="accountChoice === 'ready'">
+              <p class="mt-4 rounded-2xl bg-card px-4 py-3 text-[14px] leading-relaxed text-muted-foreground">{{ t('beginner.s3APlaceholder') }}</p>
+              <a :href="plusUrl" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-card sm:w-auto">
+                {{ t('beginner.s3APlus') }} <ExternalLink class="h-4 w-4" />
+              </a>
             </template>
           </div>
         </div>
@@ -224,35 +224,35 @@
 
       <!-- 第 4 步：登录指引 -->
       <section v-else-if="step === 4">
-        <h2 class="text-[22px] font-extrabold leading-snug">{{ t('beginner.s4Title') }}</h2>
+        <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s4Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s4Desc') }}</p>
-        <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full bg-[color:var(--duck)] px-6 py-4 text-[16px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
+        <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="mt-6 inline-flex min-h-[60px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl bg-[color:var(--duck)] px-6 py-4 text-[16px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
           {{ t('beginner.s4Open') }} <ExternalLink class="h-5 w-5" />
         </a>
         <label class="mt-4 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border bg-[color:var(--surface-2)] px-4 py-3">
           <input v-model="loginDone" type="checkbox" class="h-6 w-6 shrink-0 accent-[#e8930c]" />
-          <span class="text-[15px] font-semibold">{{ t('beginner.s4Check') }}</span>
+          <span class="min-w-0 text-[15px] font-semibold leading-relaxed">{{ t('beginner.s4Check') }}</span>
         </label>
       </section>
 
       <!-- 第 5 步：订阅开通 -->
       <section v-else-if="step === 5">
-        <h2 class="text-[22px] font-extrabold leading-snug">{{ t('beginner.s5Title') }}</h2>
+        <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s5Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s5Desc') }}</p>
 
-        <a :href="plusUrl" target="_blank" rel="noopener noreferrer" class="mt-6 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full bg-[color:var(--duck)] px-6 py-4 text-center text-[16px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
+        <a :href="plusUrl" target="_blank" rel="noopener noreferrer" class="mt-6 flex min-h-[60px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl bg-[color:var(--duck)] px-6 py-4 text-center text-[16px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
           {{ t('beginner.s5Buy') }} <ExternalLink class="h-5 w-5 shrink-0" />
         </a>
         <p class="mt-2 text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.s5BuyDesc') }}</p>
 
-        <a href="/redeem" target="_blank" rel="noopener noreferrer" class="mt-5 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] px-6 py-4 text-center text-[16px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+        <a href="/redeem" target="_blank" rel="noopener noreferrer" class="mt-5 flex min-h-[60px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-6 py-4 text-center text-[16px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
           {{ t('beginner.s5Redeem') }} <ExternalLink class="h-5 w-5 shrink-0" />
         </a>
         <p class="mt-2 text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.s5RedeemDesc') }}</p>
 
         <label class="mt-5 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border bg-[color:var(--surface-2)] px-4 py-3">
           <input v-model="plusDone" type="checkbox" class="h-6 w-6 shrink-0 accent-[#e8930c]" />
-          <span class="text-[15px] font-semibold">{{ t('beginner.s5Check') }}</span>
+          <span class="min-w-0 text-[15px] font-semibold leading-relaxed">{{ t('beginner.s5Check') }}</span>
         </label>
       </section>
 
@@ -263,16 +263,16 @@
         <h2 class="mt-5 text-[26px] font-extrabold leading-snug">{{ t('beginner.doneTitle') }}</h2>
         <p class="mx-auto mt-2 max-w-[52ch] text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.doneDesc') }}</p>
         <div class="mt-7 grid grid-cols-2 gap-3">
-          <a href="/redeem" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
+          <a href="/redeem" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-1.5 text-center leading-snug rounded-2xl px-3 sm:gap-2 sm:px-4 bg-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
             <TicketCheck class="h-5 w-5" /> {{ t('beginner.doneRedeem') }}
           </a>
-          <a href="/sms" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+          <a href="/sms" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-1.5 text-center leading-snug rounded-2xl px-3 sm:gap-2 sm:px-4 border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
             <MessageSquareText class="h-5 w-5" /> {{ t('beginner.doneSms') }}
           </a>
-          <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+          <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-1.5 text-center leading-snug rounded-2xl px-3 sm:gap-2 sm:px-4 border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
             <Globe class="h-5 w-5" /> {{ t('beginner.doneIp') }}
           </a>
-          <a href="/blog" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+          <a href="/blog" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[56px] items-center justify-center gap-1.5 text-center leading-snug rounded-2xl px-3 sm:gap-2 sm:px-4 border-2 border-[color:var(--duck)] px-4 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
             <Newspaper class="h-5 w-5" /> {{ t('beginner.doneBlog') }}
           </a>
         </div>
@@ -286,7 +286,7 @@
         <button
           v-if="step > 1"
           type="button"
-          class="inline-flex min-h-[56px] items-center justify-center gap-1.5 rounded-full border px-6 py-3.5 text-[15px] font-bold transition hover:bg-[color:var(--surface-2)]"
+          class="inline-flex min-h-[56px] items-center justify-center gap-1.5 shrink-0 rounded-2xl border px-4 py-3.5 sm:px-6 text-[15px] font-bold transition hover:bg-[color:var(--surface-2)]"
           @click="goTo(step - 1)"
         >
           <ChevronLeft class="h-5 w-5" /> {{ t('beginner.back') }}
@@ -294,7 +294,7 @@
         <button
           v-if="step > 1 || showVpnList"
           type="button"
-          class="inline-flex min-h-[56px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[color:var(--duck)] px-6 py-3.5 text-[16px] font-bold text-[color:var(--duck-ink)] transition enabled:hover:bg-[color:var(--duck-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+          class="inline-flex min-h-[56px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[color:var(--duck)] px-4 py-3.5 text-[16px] sm:px-6 font-bold text-[color:var(--duck-ink)] transition enabled:hover:bg-[color:var(--duck-hover)] disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="!canNext"
           @click="next"
         >
@@ -354,7 +354,7 @@ interface BeginnerState {
   loginDone: boolean
   plusDone: boolean
 }
-const defaults: BeginnerState = { step: 1, showVpnList: false, vpnDone: false, accountChoice: '', loginDone: false, plusDone: false }
+const defaults: BeginnerState = { step: 1, showVpnList: false, vpnDone: false, accountChoice: 'self', loginDone: false, plusDone: false }
 const loadState = (): BeginnerState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -366,7 +366,8 @@ const saved = loadState()
 const step = ref(Math.min(6, Math.max(1, saved.step)))
 const showVpnList = ref(saved.showVpnList)
 const vpnDone = ref(saved.vpnDone)
-const accountChoice = ref<BeginnerState['accountChoice']>(saved.accountChoice)
+// 默认推荐自己注册：无已存选择时默认 B 自注册，成品号不默认
+const accountChoice = ref<BeginnerState['accountChoice']>(saved.accountChoice || 'self')
 const loginDone = ref(saved.loginDone)
 const plusDone = ref(saved.plusDone)
 
@@ -399,7 +400,7 @@ const hasVpn = () => { vpnDone.value = true; goTo(2) }
 const restart = () => {
   showVpnList.value = false
   vpnDone.value = false
-  accountChoice.value = ''
+  accountChoice.value = 'self'
   loginDone.value = false
   plusDone.value = false
   goTo(1)
