@@ -7,7 +7,7 @@
   <div v-if="visible" class="relative">
     <router-link
       to="/beginner"
-      class="group flex flex-col gap-4 rounded-[24px] border p-5 pr-11 transition focus-visible:outline-2 focus-visible:outline-offset-2 sm:p-6 sm:pr-12 md:flex-row md:items-center md:gap-6"
+      class="group flex flex-col gap-3.5 rounded-[24px] border p-5 pr-6 transition focus-visible:outline-2 focus-visible:outline-offset-2 sm:p-6 sm:pr-12 md:flex-row md:items-center md:gap-6"
       :class="isVault
         ? 'border-[#bcdcc9] bg-gradient-to-r from-[#e4f2e9] via-[#eef7f0] to-[#f7fbf7] hover:border-[#93c7a9] focus-visible:outline-[#2f7d5b]'
         : 'border-[#ffd94d] bg-gradient-to-r from-[#fff3cf] via-[#fff8e1] to-[#fffdf4] hover:border-[#f5b301] focus-visible:outline-[#92600a]'"
@@ -22,7 +22,7 @@
 
       <span class="min-w-0 flex-1">
         <span
-          class="flex items-center gap-2 text-[19px] font-extrabold leading-snug sm:text-[21px]"
+          class="flex items-center gap-2 text-[18px] font-extrabold leading-snug sm:text-[21px]"
           :class="isVault ? 'text-[#173d2a]' : 'text-[#3a2c00]'"
         >
           <Sprout class="h-5 w-5 shrink-0 sm:hidden" aria-hidden="true" />
@@ -35,10 +35,10 @@
           {{ continuing ? t(`${ns}.entryContinueDesc`, { n: savedStep }) : t(`${ns}.entryDesc`) }}
         </span>
         <!-- 五步路径：一眼看清要走什么、走到哪，不用点进去才知道 -->
-        <span class="mt-3 flex flex-wrap items-center gap-1.5" aria-hidden="true">
+        <span class="mt-3 flex flex-wrap items-center gap-1 sm:gap-1.5" aria-hidden="true">
           <template v-for="n in 5" :key="n">
             <span
-              class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-bold"
+              class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] sm:px-2.5 sm:text-[12.5px] font-bold"
               :class="chipClass(n)"
             >
               <span
@@ -47,7 +47,7 @@
               >{{ n }}</span>
               {{ t(`${ns}.entryStep${n}`) }}
             </span>
-            <ChevronRight v-if="n < 5" class="h-3.5 w-3.5 shrink-0 opacity-40" />
+            <ChevronRight v-if="n < 5" class="hidden h-3.5 w-3.5 shrink-0 opacity-40 sm:block" />
           </template>
         </span>
       </span>
