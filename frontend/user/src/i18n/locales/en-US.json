@@ -292,19 +292,21 @@
     "waited": "waiting {days}d",
     "updatedAt": "Updated {time}",
     "disclaimer": "Unofficial, experimental forecast based on historical reset cadence. For reference only — no reset time is guaranteed.",
-    "viewDetail": "View reset details"
+    "viewDetail": "View reset details",
+    "commitmentChance": "Reset chance in the promised window",
+    "commitmentBy": "Officially promised · by {time}"
   },
   "resetPage": {
     "pageTitle": "Quota reset radar",
     "pageSubtitle": "When the next ChatGPT / Codex global reset is likely to land, and how Gemini quota refreshes — all on one page.",
     "codexTitle": "ChatGPT / Codex global reset",
-    "codexDesc": "OpenAI occasionally restores quota for everyone. The chances below follow the historical reset cadence; an official promise is flagged separately when one appears.",
+    "codexDesc": "OpenAI occasionally restores quota for everyone. When an official promise is active, the promised-window chance is the one to watch; otherwise, chances follow the historical reset cadence over the next 24 / 48 hours.",
     "confidence": "Model confidence: {level}",
     "lastResetFull": "Last reset: {date} (waiting {days} days)",
     "signalTitle": "Official signal",
     "signalNone": "No official promise right now — the cadence-based chances are your guide.",
     "howTitle": "How the chances are estimated",
-    "howDesc": "Estimated from the spacing of past global resets for the next 24 / 48 hours. When an official promise appears, its in-window chance is shown separately. A chance is not a guarantee — your account usage display is the source of truth.",
+    "howDesc": "Without an official promise, chances are estimated from past global reset spacing for the next 24 / 48 hours; with a promise, only the promised-window chance is shown. A chance is not a guarantee — your account usage display is the source of truth.",
     "loadFail": "Reset data is unavailable right now. Check back later, or top up directly if you are out of quota.",
     "geminiTitle": "Gemini quota refresh",
     "geminiDesc": "Gemini has no global reset: limits are compute-based and refresh every 5 hours until you reach the weekly cap.",
@@ -335,7 +337,9 @@
     "agyDesc": "Gemini has one more kind of reset: the Antigravity team occasionally announces a Gemini quota reset for everyone on X. No fixed schedule, no published odds — here is the verified history.",
     "agyLast": "Last global reset: {date} (waiting {days} days)",
     "agyStats": "{total} resets on record · median gap {median} days",
-    "agyNone": "History is unavailable right now. Check back later."
+    "agyNone": "History is unavailable right now. Check back later.",
+    "commitmentNote": "Shown above: the official promised-window chance. The cadence model does not include the official signal, so its numbers are hidden during the promise window to avoid two conflicting figures.",
+    "signalSource": "View official signal"
   },
   "atelier": {
     "trustAuto": "24/7 automated instant delivery",

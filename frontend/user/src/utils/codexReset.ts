@@ -12,7 +12,9 @@ export interface CodexResetForecast {
   lastResetAt: string | null
   ageDays: number | null
   updatedAt: string
-  /** 官方信号（如 Tibo 已承诺重置）：窗口内概率（%），无信号为 null */
+  /** 官方信号（如 Tibo 已承诺重置）：窗口内概率（%），无信号为 null。
+   *  注意 API 语义：prob24h/prob48h 是历史节奏模型概率，未计入官方信号
+   *  （context.effect=informational_only），与 commitment 是两套口径，不能并排展示。 */
   commitmentPercent: number | null
   signalWindowEndAt: string | null
   signalUrl: string | null
@@ -80,6 +82,20 @@ export function parseCodexResetForecast(raw: unknown, now: number = Date.now()):
     signalWindowEndAt: commitmentPercent != null ? signalWindowEndAt : null,
     signalUrl: commitmentPercent != null && signal && typeof signal.url === 'string' ? signal.url : null,
   }
+}
+
+/** 展示口径：有官方承诺时只展示承诺窗口概率（模型概率未计入信号，并排会自相矛盾）；
+ *  无官方信号时展示历史节奏模型 24/48h。 */
+export type CodexResetDisplayStat =
+  | { kind: 'commitment'; percent: number }
+  | { kind: 'next24h' | 'next48h'; percent: number }
+
+export function codexResetDisplayStats(f: CodexResetForecast): CodexResetDisplayStat[] {
+  if (f.commitmentPercent != null) return [{ kind: 'commitment', percent: f.commitmentPercent }]
+  return [
+    { kind: 'next24h', percent: f.prob24h },
+    { kind: 'next48h', percent: f.prob48h },
+  ]
 }
 
 /** 哪些商品页展示重置卡：ChatGPT 订阅与 Codex 额度（额度跟订阅走），其余品牌不展示。 */
