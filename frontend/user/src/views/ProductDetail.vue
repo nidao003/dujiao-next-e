@@ -189,7 +189,9 @@
             </div>
           </div>
 
-          <div v-if="product.content || relatedPosts.length" class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
+          <div v-if="product.content || relatedPosts.length || isCodexResetProduct(product.slug)" class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
+            <!-- ChatGPT/Codex 商品页：购买区之后、详情之前展示额度重置概率 -->
+            <CodexResetCard v-if="isCodexResetProduct(product.slug)" variant="classic" compact />
             <section v-if="product.content" class="theme-float rounded-[22px] bg-card p-5 md:rounded-[28px] md:p-8">
               <h2 class="mb-5 text-[19px] font-bold tracking-tight md:text-[22px]">{{ t('productDetail.details') }}</h2>
               <div
@@ -282,6 +284,8 @@ import ProductStage from '../components/product/ProductStage.vue'
 import { resolveDetailPrice } from '../utils/detailPrice'
 import ProductMobileBar from '../components/product/ProductMobileBar.vue'
 import BreadcrumbNav from '../components/BreadcrumbNav.vue'
+import CodexResetCard from '../components/CodexResetCard.vue'
+import { isCodexResetProduct } from '../utils/codexReset'
 import EmptyState from '../components/EmptyState.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'

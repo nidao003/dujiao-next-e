@@ -1,0 +1,147 @@
+// ChatGPT / Codex 额度重置概率：数据源 codex-reset.com 公开免费 JSON API（CORS 开放、无需 key）。
+// 使用条件（数据源要求）：展示处同屏注明并链接 Data: codex-reset.com；最多每分钟轮询一次。
+// 这里前端直连 + 5 分钟缓存（内存 + localStorage），失败/超时/数据过期一律返回 null，
+// 调用方整卡隐藏，绝不显示假数或旧数冒充实时。
+
+export interface CodexResetForecast {
+  /** 历史节奏模型：未来 24 小时内重置概率（%） */
+  prob24h: number
+  /** 历史节奏模型：未来 48 小时内重置概率（%） */
+  prob48h: number
+  confidence: string | null
+  lastResetAt: string | null
+  ageDays: number | null
+  updatedAt: string
+  /** 官方信号（如 Tibo 已承诺重置）：窗口内概率（%），无信号为 null */
+  commitmentPercent: number | null
+  signalWindowEndAt: string | null
+  signalUrl: string | null
+}
+
+const API_URL = 'https://codex-reset.com/api/forecast'
+const CACHE_KEY = 'codex-reset-forecast-v1'
+const CACHE_TTL_MS = 5 * 60 * 1000
+const FETCH_TIMEOUT_MS = 6000
+/** 数据本身超过这个年龄视为过期，宁可不显示也不拿旧数充实时 */
+const MAX_DATA_AGE_MS = 6 * 60 * 60 * 1000
+
+const isPercent = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
+
+const asRecord = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+
+const asIsoDate = (v: unknown): string | null =>
+  typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null
+
+/** 解析 /api/forecast 原始 JSON；字段不齐或数据过期返回 null（整卡隐藏）。 */
+export function parseCodexResetForecast(raw: unknown, now: number = Date.now()): CodexResetForecast | null {
+  const root = asRecord(raw)
+  if (!root) return null
+  const probabilities = asRecord(root.probabilities)
+  if (!probabilities) return null
+  const prob24h = probabilities.rounded_24h
+  const prob48h = probabilities.rounded_48h
+  if (!isPercent(prob24h) || !isPercent(prob48h)) return null
+
+  const updatedAt = asIsoDate(root.updated_at)
+  if (!updatedAt) return null
+  const ageMs = now - Date.parse(updatedAt)
+  if (ageMs > MAX_DATA_AGE_MS || ageMs < -MAX_DATA_AGE_MS) return null
+
+  // 官方信号：commitment 为 0-1 小数（如 0.93），signal_percent 为百分数兜底。
+  let commitmentPercent: number | null = null
+  const commitment = probabilities.commitment
+  if (typeof commitment === 'number' && commitment > 0 && commitment <= 1) {
+    commitmentPercent = Math.round(commitment * 100)
+  } else if (isPercent(probabilities.signal_percent) && probabilities.signal_percent > 0) {
+    commitmentPercent = Math.round(probabilities.signal_percent)
+  }
+
+  const signal = asRecord(root.official_signal)
+  const window_ = signal ? asRecord(signal.window) : null
+  const signalWindowEndAt = window_ ? asIsoDate(window_.end_at) : null
+  // 承诺窗口已过就不再展示官方信号，避免拿过期承诺误导人
+  if (signalWindowEndAt && Date.parse(signalWindowEndAt) <= now) commitmentPercent = null
+  if (!signal) commitmentPercent = null
+
+  const ageDays = typeof root.age_days === 'number' && Number.isFinite(root.age_days) && root.age_days >= 0
+    ? root.age_days
+    : null
+
+  return {
+    prob24h: Math.round(prob24h),
+    prob48h: Math.round(prob48h),
+    confidence: typeof root.confidence === 'string' && root.confidence ? root.confidence : null,
+    lastResetAt: asIsoDate(root.last_reset_at),
+    ageDays,
+    updatedAt,
+    commitmentPercent,
+    signalWindowEndAt: commitmentPercent != null ? signalWindowEndAt : null,
+    signalUrl: commitmentPercent != null && signal && typeof signal.url === 'string' ? signal.url : null,
+  }
+}
+
+/** 哪些商品页展示重置卡：ChatGPT 订阅与 Codex 额度（额度跟订阅走），其余品牌不展示。 */
+export function isCodexResetProduct(slug: string | null | undefined): boolean {
+  if (!slug) return false
+  return slug === 'codex-credits' || slug.startsWith('chatgpt-') || slug.startsWith('gpt-pro-')
+}
+
+interface CacheEntry {
+  fetchedAt: number
+  forecast: CodexResetForecast
+}
+
+let memoryCache: CacheEntry | null = null
+let inflight: Promise<CodexResetForecast | null> | null = null
+
+const readStoredCache = (now: number): CodexResetForecast | null => {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY)
+    if (!raw) return null
+    const entry = JSON.parse(raw) as CacheEntry
+    if (!entry || typeof entry.fetchedAt !== 'number' || now - entry.fetchedAt > CACHE_TTL_MS) return null
+    // 存的是解析后结构，仍按过期规则复核一遍 updatedAt
+    if (!entry.forecast || now - Date.parse(entry.forecast.updatedAt) > MAX_DATA_AGE_MS) return null
+    return entry.forecast
+  } catch {
+    return null
+  }
+}
+
+const storeCache = (entry: CacheEntry) => {
+  memoryCache = entry
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry))
+  } catch { /* localStorage 不可用时只用内存缓存 */ }
+}
+
+/** 取重置预测：5 分钟缓存内直接回缓存；请求失败/超时回 null（不回退旧缓存冒充实时）。 */
+export async function fetchCodexResetForecast(now: number = Date.now()): Promise<CodexResetForecast | null> {
+  if (memoryCache && now - memoryCache.fetchedAt <= CACHE_TTL_MS) return memoryCache.forecast
+  const stored = readStoredCache(now)
+  if (stored) {
+    memoryCache = { fetchedAt: now, forecast: stored }
+    return stored
+  }
+  if (inflight) return inflight
+
+  inflight = (async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    try {
+      const res = await fetch(API_URL, { signal: controller.signal, headers: { Accept: 'application/json' } })
+      if (!res.ok) return null
+      const forecast = parseCodexResetForecast(await res.json(), Date.now())
+      if (forecast) storeCache({ fetchedAt: Date.now(), forecast })
+      return forecast
+    } catch {
+      return null
+    } finally {
+      clearTimeout(timer)
+      inflight = null
+    }
+  })()
+  return inflight
+}
