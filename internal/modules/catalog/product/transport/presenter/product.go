@@ -32,6 +32,7 @@ type Product struct {
 	StockDisplay         string            `json:"stock_display"`
 	StockRangeMin        *int              `json:"stock_range_min,omitempty"`
 	StockRangeMax        *int              `json:"stock_range_max,omitempty"`
+	StockDisplayCount    *int              `json:"stock_display_count,omitempty"`
 	StockQuantityHidden  bool              `json:"stock_quantity_hidden"`
 	FulfillmentType      string            `json:"fulfillment_type"`
 	ManualFormSchema     jsonmap.JSON      `json:"manual_form_schema"`
@@ -109,6 +110,7 @@ type SKU struct {
 	StockDisplay        string       `json:"stock_display"`
 	StockRangeMin       *int         `json:"stock_range_min,omitempty"`
 	StockRangeMax       *int         `json:"stock_range_max,omitempty"`
+	StockDisplayCount   *int         `json:"stock_display_count,omitempty"`
 	StockQuantityHidden bool         `json:"stock_quantity_hidden"`
 	IsSoldOut           bool         `json:"is_sold_out"`
 	IsActive            bool         `json:"is_active"`

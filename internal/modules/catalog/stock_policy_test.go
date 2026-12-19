@@ -58,6 +58,51 @@ func TestStorefrontDisplayModesAndRanges(t *testing.T) {
 	}
 }
 
+func TestCappedDisplayScarcityTiers(t *testing.T) {
+	// 主推 Plus 封顶个位数，真实大库存不外露
+	plus := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 2150, "chatgpt-plus-ph-cdk")
+	if plus.Display != constants.ProductStockDisplayCapped || !plus.QuantityHidden {
+		t.Fatalf("capped display mismatch: %#v", plus)
+	}
+	if plus.DisplayCount == nil || *plus.DisplayCount != 6 {
+		t.Fatalf("plus capped count want 6 got %#v", plus.DisplayCount)
+	}
+	if plus.Status != constants.ProductStockStatusInStock {
+		t.Fatalf("plus status want in_stock got %q", plus.Status)
+	}
+
+	// 接码档位十几件
+	sms := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 50, "sms-openai-us")
+	if sms.DisplayCount == nil || *sms.DisplayCount != 15 {
+		t.Fatalf("sms capped count want 15 got %#v", sms.DisplayCount)
+	}
+
+	// 真实库存低于封顶时按真实数，并保留低库存状态
+	low := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 3, "chatgpt-plus-ph-cdk")
+	if low.DisplayCount == nil || *low.DisplayCount != 3 || low.Status != constants.ProductStockStatusLowStock {
+		t.Fatalf("low capped mismatch: %#v", low)
+	}
+
+	// 缺货仍正确售罄
+	out := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 0, "chatgpt-plus-ph-cdk")
+	if out.Status != constants.ProductStockStatusOutOfStock || out.DisplayCount == nil || *out.DisplayCount != 0 {
+		t.Fatalf("out capped mismatch: %#v", out)
+	}
+
+	// 无限库存不给展示数
+	unlimited := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", -1, "basic-network-setup")
+	if unlimited.Status != constants.ProductStockStatusUnlimited || unlimited.DisplayCount != nil {
+		t.Fatalf("unlimited capped mismatch: %#v", unlimited)
+	}
+
+	if got := NormalizeStockDisplayMode(constants.ProductStockDisplayCapped); got != constants.ProductStockDisplayCapped {
+		t.Fatalf("normalize capped want capped got %q", got)
+	}
+	if got := MaskStockInt(constants.ProductStockDisplayCapped, 2150); got != 1 {
+		t.Fatalf("masked capped stock want 1 got %d", got)
+	}
+}
+
 func TestStockQuantityAndMasking(t *testing.T) {
 	if got := StockQuantity(constants.FulfillmentTypeAuto, 9, 4); got != 9 {
 		t.Fatalf("auto quantity want 9 got %d", got)

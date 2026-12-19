@@ -326,6 +326,7 @@ const stockDisplayModeOptions = computed(() => [
   { value: 'status', label: t('admin.products.form.stockDisplayModes.status') },
   { value: 'range', label: t('admin.products.form.stockDisplayModes.range') },
   { value: 'hidden', label: t('admin.products.form.stockDisplayModes.hidden') },
+  { value: 'capped', label: t('admin.products.form.stockDisplayModes.capped') },
 ])
 
 const normalizeLocaleText = (value: unknown) => {

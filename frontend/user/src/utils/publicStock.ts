@@ -1,4 +1,5 @@
 const STOCK_DISPLAY_EXACT = 'exact'
+const STOCK_DISPLAY_CAPPED = 'capped'
 const STOCK_DISPLAY_HIDDEN = 'hidden'
 const STOCK_STATUS_UNLIMITED = 'unlimited'
 const STOCK_STATUS_IN_STOCK = 'in_stock'
@@ -80,6 +81,17 @@ export const resolveSkuStockDisplay = (product: any, sku: any): PublicStockDispl
 
   if (status === STOCK_STATUS_UNLIMITED) return { kind: 'unlimited' }
   if (status === STOCK_STATUS_OUT_OF_STOCK) return { kind: 'out' }
+
+  // capped：后端只给封顶展示数（个位数/十几件），真实库存不外露
+  const displayMode = String(sku?.stock_display_mode || product?.stock_display_mode || '').trim()
+  const displayKind = String(sku?.stock_display || '').trim()
+  if (displayMode === STOCK_DISPLAY_CAPPED || displayKind === STOCK_DISPLAY_CAPPED) {
+    const count = Number(sku?.stock_display_count)
+    if (Number.isFinite(count) && count > 0) {
+      return { kind: 'remaining', count: Math.floor(count) }
+    }
+    return { kind: 'low_stock' }
+  }
 
   if (!hidden) {
     return { kind: 'remaining', count: Math.max(available ?? 0, 0) }

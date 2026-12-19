@@ -138,7 +138,7 @@
             {{ tag }}
           </span>
         </span>
-        <span v-if="product.stock_status === 'low_stock'" class="shrink-0 font-medium text-warning">
+        <span v-if="product.stock_status === 'low_stock' || hasCappedStockCount(product)" class="shrink-0 font-medium text-warning">
           {{ getStockStatusLabel(product) }}
         </span>
       </div>
@@ -212,7 +212,7 @@ defineEmits<{
 
 const { t } = useI18n()
 const { getLocalizedText, siteCurrency, formatPrice } = useLocalized()
-const { getFulfillmentTypeLabel, getStockStatusLabel, isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasPromotionRules, hasWholesalePrices, getCardExclusivePrice } = useProductLabels()
+const { getFulfillmentTypeLabel, getStockStatusLabel, hasCappedStockCount, isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasPromotionRules, hasWholesalePrices, getCardExclusivePrice } = useProductLabels()
 const exclusivePrice = computed(() => getCardExclusivePrice(props.product))
 
 const title = computed(() => getLocalizedText(props.product.title))
