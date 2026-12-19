@@ -154,7 +154,7 @@ import {
 } from '../utils/codexReset'
 
 const props = withDefaults(defineProps<{ variant?: 'classic' | 'vault' }>(), { variant: 'classic' })
-const { t, tm, locale } = useI18n()
+const { t, tm, rt, locale } = useI18n()
 
 const isVault = computed(() => props.variant === 'vault')
 const forecast = ref<CodexResetForecast | null>(null)
@@ -171,7 +171,7 @@ const stats = computed(() => {
 
 const geminiPoints = computed<string[]>(() => {
   const points = tm('resetPage.geminiPoints')
-  return Array.isArray(points) ? points.filter((p): p is string => typeof p === 'string') : []
+  return Array.isArray(points) ? points.map((p) => (typeof p === 'string' ? p : rt(p as never))).filter(Boolean) : []
 })
 
 const externalLinks = [
