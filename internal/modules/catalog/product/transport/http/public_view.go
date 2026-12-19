@@ -45,12 +45,12 @@ type publicProductView struct {
 func (v *publicProductView) toProductResp() productpresenter.Product {
 	mode := domaincatalog.NormalizeStockDisplayMode(v.Product.StockDisplayMode)
 	productQuantity := v.productStockQuantity()
-	productDisplay := domaincatalog.StorefrontStockPolicy().Display(mode, v.StockStatus, productQuantity)
+	productDisplay := domaincatalog.StorefrontStockPolicy().DisplayForSlug(mode, v.StockStatus, productQuantity, v.Product.Slug)
 
 	skus := make([]productpresenter.SKU, 0, len(v.PublicSKUs))
 	for _, sv := range v.PublicSKUs {
 		skuStatus, skuQuantity := v.skuStockState(sv)
-		skuDisplay := domaincatalog.StorefrontStockPolicy().Display(mode, skuStatus, skuQuantity)
+		skuDisplay := domaincatalog.StorefrontStockPolicy().DisplayForSlug(mode, skuStatus, skuQuantity, v.Product.Slug)
 		skus = append(skus, productpresenter.SKU{
 			ID:                   sv.ID,
 			SKUCode:              sv.SKUCode,
@@ -65,6 +65,7 @@ func (v *publicProductView) toProductResp() productpresenter.Product {
 			StockDisplay:         skuDisplay.Display,
 			StockRangeMin:        skuDisplay.RangeMin,
 			StockRangeMax:        skuDisplay.RangeMax,
+			StockDisplayCount:    skuDisplay.DisplayCount,
 			StockQuantityHidden:  skuDisplay.QuantityHidden,
 			IsSoldOut:            skuStatus == constants.ProductStockStatusOutOfStock,
 			IsActive:             sv.IsActive,
@@ -92,6 +93,7 @@ func (v *publicProductView) toProductResp() productpresenter.Product {
 		StockDisplay:         productDisplay.Display,
 		StockRangeMin:        productDisplay.RangeMin,
 		StockRangeMax:        productDisplay.RangeMax,
+		StockDisplayCount:    productDisplay.DisplayCount,
 		StockQuantityHidden:  productDisplay.QuantityHidden,
 		FulfillmentType:      v.Product.FulfillmentType,
 		ManualFormSchema:     v.Product.ManualFormSchemaJSON,

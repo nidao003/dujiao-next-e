@@ -398,6 +398,7 @@
       "inStock": "有库存",
       "lowStock": "库存紧张",
       "lowStockCount": "库存紧张（剩 {count}）",
+      "remainingCount": "剩余 {count} 件",
       "outOfStock": "售罄"
     },
     "fulfillmentType": {

@@ -55,7 +55,7 @@ const selectedIds = ref<Set<number>>(new Set())
 const batchOperating = ref(false)
 const batchCategoryId = ref('')
 const batchStockDisplayMode = ref('')
-const stockDisplayModes = ['exact', 'status', 'range', 'hidden']
+const stockDisplayModes = ['exact', 'status', 'range', 'hidden', 'capped']
 const batchPurchaseType = ref('')
 const purchaseTypes = ['member', 'guest']
 

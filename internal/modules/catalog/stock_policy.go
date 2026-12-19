@@ -71,11 +71,36 @@ type StockDisplay struct {
 	Display        string
 	RangeMin       *int
 	RangeMax       *int
+	DisplayCount   *int
 	QuantityHidden bool
+}
+
+// ScarcityDisplayCap 返回 capped 模式下按商品热度分档的展示封顶数。
+// 主推款更稀缺（个位数），常规款十几件；真实库存低于封顶时按真实数显示。
+func ScarcityDisplayCap(slug string) int {
+	switch strings.TrimSpace(slug) {
+	case "chatgpt-plus-ph-cdk":
+		return 6
+	case "chatgpt-go-id", "claude-pro", "grok-plus-cdk", "codex-credits":
+		return 9
+	case "gemini-pro-5tb", "grok-premium-cdk":
+		return 12
+	default:
+		if strings.HasPrefix(strings.TrimSpace(slug), "sms-") {
+			return 15
+		}
+		return 12
+	}
 }
 
 // Display 根据展示模式、库存状态和真实数量构建展示元数据。
 func (policy StockPolicy) Display(mode, status string, quantity int64) StockDisplay {
+	return policy.DisplayForSlug(mode, status, quantity, "")
+}
+
+// DisplayForSlug 与 Display 相同，capped 模式按 slug 热度分档封顶展示数。
+// 真实数量不外露：QuantityHidden 为 true，公开字段只带封顶后的 DisplayCount。
+func (policy StockPolicy) DisplayForSlug(mode, status string, quantity int64, slug string) StockDisplay {
 	normalizedMode := NormalizeStockDisplayMode(mode)
 	normalizedStatus := policy.NormalizeStatus(status, quantity)
 	view := StockDisplay{
@@ -94,6 +119,18 @@ func (policy StockPolicy) Display(mode, status string, quantity int64) StockDisp
 		if normalizedStatus == constants.ProductStockStatusInStock || normalizedStatus == constants.ProductStockStatusLowStock {
 			view.Display = constants.ProductStockDisplayHidden
 		}
+	case constants.ProductStockDisplayCapped:
+		view.Display = constants.ProductStockDisplayCapped
+		if normalizedStatus != constants.ProductStockStatusUnlimited {
+			count := int(quantity)
+			if count < 0 {
+				count = 0
+			}
+			if cap := ScarcityDisplayCap(slug); count > cap {
+				count = cap
+			}
+			view.DisplayCount = &count
+		}
 	case constants.ProductStockDisplayExact:
 		view.Display = constants.ProductStockDisplayExact
 	}
@@ -109,6 +146,8 @@ func NormalizeStockDisplayMode(raw string) string {
 		return constants.ProductStockDisplayRange
 	case constants.ProductStockDisplayHidden:
 		return constants.ProductStockDisplayHidden
+	case constants.ProductStockDisplayCapped:
+		return constants.ProductStockDisplayCapped
 	default:
 		return constants.ProductStockDisplayExact
 	}

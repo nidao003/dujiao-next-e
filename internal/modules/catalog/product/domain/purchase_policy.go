@@ -63,6 +63,8 @@ func NormalizeStockDisplayMode(raw string) string {
 		return constants.ProductStockDisplayRange
 	case constants.ProductStockDisplayHidden:
 		return constants.ProductStockDisplayHidden
+	case constants.ProductStockDisplayCapped:
+		return constants.ProductStockDisplayCapped
 	default:
 		return ""
 	}

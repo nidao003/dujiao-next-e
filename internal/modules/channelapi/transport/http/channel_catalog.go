@@ -198,6 +198,7 @@ func (h *Handler) GetProducts(c *gin.Context) {
 		StockDisplay        string                  `json:"stock_display"`
 		StockRangeMin       *int                    `json:"stock_range_min"`
 		StockRangeMax       *int                    `json:"stock_range_max"`
+		StockDisplayCount   *int                    `json:"stock_display_count"`
 		StockQuantityHidden bool                    `json:"stock_quantity_hidden"`
 		CategoryName        string                  `json:"category_name"`
 	}
@@ -221,7 +222,7 @@ func (h *Handler) GetProducts(c *gin.Context) {
 
 		stockCount := domaincatalog.StockQuantity(ft, p.AutoStockAvailable, p.ManualStockTotal)
 		stockStatus := domaincatalog.StorefrontStockPolicy().Status(stockCount)
-		stockDisplay := domaincatalog.StorefrontStockPolicy().Display(p.StockDisplayMode, stockStatus, stockCount)
+		stockDisplay := domaincatalog.StorefrontStockPolicy().DisplayForSlug(p.StockDisplayMode, stockStatus, stockCount, p.Slug)
 		item := productItem{
 			ID:                  p.ID,
 			Title:               title,
@@ -231,11 +232,12 @@ func (h *Handler) GetProducts(c *gin.Context) {
 			WholesalePrices:     normalizeChannelWholesalePrices(p.WholesalePrices),
 			Currency:            currency,
 			StockStatus:         stockStatus,
-			StockCount:          stockCount,
+			StockCount:          channelStockCount(stockDisplay, stockCount),
 			StockDisplayMode:    stockDisplay.Mode,
 			StockDisplay:        stockDisplay.Display,
 			StockRangeMin:       stockDisplay.RangeMin,
 			StockRangeMax:       stockDisplay.RangeMax,
+			StockDisplayCount:   stockDisplay.DisplayCount,
 			StockQuantityHidden: stockDisplay.QuantityHidden,
 			CategoryName:        resolveLocalizedJSON(p.Category.NameJSON, locale, defaultLocale),
 		}
@@ -331,6 +333,7 @@ func (h *Handler) GetProductDetail(c *gin.Context) {
 		StockDisplay        string `json:"stock_display"`
 		StockRangeMin       *int   `json:"stock_range_min"`
 		StockRangeMax       *int   `json:"stock_range_max"`
+		StockDisplayCount   *int   `json:"stock_display_count"`
 		StockQuantityHidden bool   `json:"stock_quantity_hidden"`
 	}
 
@@ -342,18 +345,19 @@ func (h *Handler) GetProductDetail(c *gin.Context) {
 		specValues := resolveLocalizedJSON(sku.SpecValuesJSON, locale, defaultLocale)
 		stockCount := domaincatalog.StockQuantity(effectiveFT, sku.AutoStockAvailable, sku.ManualStockTotal)
 		stockStatus := domaincatalog.StorefrontStockPolicy().Status(stockCount)
-		stockDisplay := domaincatalog.StorefrontStockPolicy().Display(product.StockDisplayMode, stockStatus, stockCount)
+		stockDisplay := domaincatalog.StorefrontStockPolicy().DisplayForSlug(product.StockDisplayMode, stockStatus, stockCount, product.Slug)
 		si := skuItem{
 			ID:                  sku.ID,
 			SKUCode:             sku.SKUCode,
 			SpecValues:          specValues,
 			Price:               sku.PriceAmount.String(),
 			StockStatus:         stockStatus,
-			StockCount:          stockCount,
+			StockCount:          channelStockCount(stockDisplay, stockCount),
 			StockDisplayMode:    stockDisplay.Mode,
 			StockDisplay:        stockDisplay.Display,
 			StockRangeMin:       stockDisplay.RangeMin,
 			StockRangeMax:       stockDisplay.RangeMax,
+			StockDisplayCount:   stockDisplay.DisplayCount,
 			StockQuantityHidden: stockDisplay.QuantityHidden,
 		}
 		if (userID > 0 || memberLevelID > 0) && h.MemberLevelService != nil {
@@ -376,7 +380,7 @@ func (h *Handler) GetProductDetail(c *gin.Context) {
 
 	stockCount := domaincatalog.StockQuantity(effectiveFT, product.AutoStockAvailable, product.ManualStockTotal)
 	stockStatus := domaincatalog.StorefrontStockPolicy().Status(stockCount)
-	stockDisplay := domaincatalog.StorefrontStockPolicy().Display(product.StockDisplayMode, stockStatus, stockCount)
+	stockDisplay := domaincatalog.StorefrontStockPolicy().DisplayForSlug(product.StockDisplayMode, stockStatus, stockCount, product.Slug)
 	respondChannelSuccess(c, gin.H{
 		"id":                    product.ID,
 		"title":                 title,
@@ -387,11 +391,12 @@ func (h *Handler) GetProductDetail(c *gin.Context) {
 		"wholesale_prices":      normalizeChannelWholesalePrices(product.WholesalePrices),
 		"currency":              currency,
 		"stock_status":          stockStatus,
-		"stock_count":           stockCount,
+		"stock_count":           channelStockCount(stockDisplay, stockCount),
 		"stock_display_mode":    stockDisplay.Mode,
 		"stock_display":         stockDisplay.Display,
 		"stock_range_min":       stockDisplay.RangeMin,
 		"stock_range_max":       stockDisplay.RangeMax,
+		"stock_display_count":   stockDisplay.DisplayCount,
 		"stock_quantity_hidden": stockDisplay.QuantityHidden,
 		"category_name":         resolveLocalizedJSON(product.Category.NameJSON, locale, defaultLocale),
 		"fulfillment_type":      effectiveFT,
@@ -671,4 +676,12 @@ func setProductsUnlimited(products []productdomain.Product, ftMap map[uint]strin
 			writeSKUStock(&p.SKUs[j], dt, -1)
 		}
 	}
+}
+
+// channelStockCount 在 capped 模式下只回封顶展示数，不外露真实库存。
+func channelStockCount(display domaincatalog.StockDisplay, stockCount int64) int64 {
+	if display.Mode == constants.ProductStockDisplayCapped && display.DisplayCount != nil {
+		return int64(*display.DisplayCount)
+	}
+	return stockCount
 }

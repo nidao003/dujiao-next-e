@@ -68,10 +68,20 @@ export function useProductLabels() {
     }
   }
 
+  const hasCappedStockCount = (product: any) => {
+    const mode = String(product?.stock_display_mode || product?.stock_display || '').trim()
+    const count = Number(product?.stock_display_count)
+    return mode === 'capped' && Number.isFinite(count) && count > 0
+      && product?.stock_status !== 'out_of_stock' && product?.stock_status !== 'unlimited'
+  }
+
   const getStockStatusLabel = (product: any) => {
     const status = product?.stock_status || ''
     if (status === 'unlimited') return t('products.stockStatus.unlimited')
     if (status === 'out_of_stock') return t('products.stockStatus.outOfStock')
+    if (hasCappedStockCount(product)) {
+      return t('products.stockStatus.remainingCount', { count: Math.floor(Number(product.stock_display_count)) })
+    }
     if (status === 'low_stock') {
       const quantityHidden = product?.stock_quantity_hidden === true || String(product?.stock_display_mode || '').trim() !== 'exact'
       if (quantityHidden) {
@@ -205,6 +215,7 @@ export function useProductLabels() {
     getFulfillmentTypeLabel,
     getStockBadgeVariant,
     getStockStatusLabel,
+    hasCappedStockCount,
     isSoldOut,
     hasPromotionPrice,
     getPromotionPriceAmount,

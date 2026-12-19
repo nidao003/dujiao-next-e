@@ -280,6 +280,7 @@ const (
 	ProductStockDisplayStatus = "status"
 	ProductStockDisplayRange  = "range"
 	ProductStockDisplayHidden = "hidden"
+	ProductStockDisplayCapped = "capped"
 
 	ProductStockDisplayRange1To5    = "range_1_5"
 	ProductStockDisplayRange6To20   = "range_6_20"

@@ -156,3 +156,45 @@ func TestPublicProductResponseRangeModeReturnsBucketOnly(t *testing.T) {
 		t.Fatalf("expected sku manual stock to be masked, got exact value %d", sku.ManualStockTotal)
 	}
 }
+
+func TestPublicProductResponseCappedModeReturnsScarcityCountOnly(t *testing.T) {
+	h := &PublicHandler{}
+	product := &productdomain.Product{
+		ID:               1,
+		Slug:             "chatgpt-plus-ph-cdk",
+		FulfillmentType:  constants.FulfillmentTypeManual,
+		StockDisplayMode: constants.ProductStockDisplayCapped,
+		SKUs: []productdomain.ProductSKU{
+			{
+				ID:               11,
+				SKUCode:          productdomain.DefaultSKUCode,
+				IsActive:         true,
+				ManualStockTotal: 2150,
+			},
+		},
+	}
+
+	resp, err := h.decoratePublicProduct(product, nil)
+	if err != nil {
+		t.Fatalf("decoratePublicProduct failed: %v", err)
+	}
+	if resp.StockDisplay != constants.ProductStockDisplayCapped || !resp.StockQuantityHidden {
+		t.Fatalf("expected capped display with hidden quantity, got %q hidden=%v", resp.StockDisplay, resp.StockQuantityHidden)
+	}
+	if resp.StockDisplayCount == nil || *resp.StockDisplayCount != 6 {
+		t.Fatalf("expected product display count 6, got %+v", resp.StockDisplayCount)
+	}
+	if resp.ManualStockAvailable == 2150 || resp.IsSoldOut {
+		t.Fatalf("expected real stock masked and purchasable, avail=%d soldOut=%v", resp.ManualStockAvailable, resp.IsSoldOut)
+	}
+	if len(resp.SKUs) != 1 {
+		t.Fatalf("expected one sku, got %d", len(resp.SKUs))
+	}
+	sku := resp.SKUs[0]
+	if sku.StockDisplayCount == nil || *sku.StockDisplayCount != 6 {
+		t.Fatalf("expected sku display count 6, got %+v", sku.StockDisplayCount)
+	}
+	if sku.ManualStockTotal == 2150 || sku.IsSoldOut {
+		t.Fatalf("expected sku real stock masked and purchasable, total=%d soldOut=%v", sku.ManualStockTotal, sku.IsSoldOut)
+	}
+}

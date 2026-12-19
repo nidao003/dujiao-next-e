@@ -29,7 +29,8 @@
           <Clock v-else class="h-3 w-3 text-[color:var(--gold-strong)]" aria-hidden="true" />
           {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
         </span>
-        <span v-if="firstTag" class="min-w-0 truncate rounded-md bg-[color:var(--red-soft)] px-1.5 leading-5 text-[color:var(--ink)]">{{ firstTag }}</span>
+        <span v-if="hasCappedStockCount(product)" class="shrink-0 font-semibold text-[color:var(--gold-strong)]">{{ getStockStatusLabel(product) }}</span>
+        <span v-else-if="firstTag" class="min-w-0 truncate rounded-md bg-[color:var(--red-soft)] px-1.5 leading-5 text-[color:var(--ink)]">{{ firstTag }}</span>
         <span v-else-if="product.stock_status === 'low_stock'" class="shrink-0 font-semibold text-[color:var(--gold-strong)]">{{ getStockStatusLabel(product) }}</span>
       </div>
 
@@ -89,7 +90,7 @@ defineEmits<{ quickBuy: [product: any] }>()
 const { t } = useI18n()
 const { getLocalizedText, siteCurrency, formatPrice } = useLocalized()
 const {
-  getStockStatusLabel, getFulfillmentTypeLabel,
+  getStockStatusLabel, hasCappedStockCount, getFulfillmentTypeLabel,
   isSoldOut, hasPromotionPrice, getPromotionPriceAmount, hasWholesalePrices, hasPromotionRules, getCardExclusivePrice,
 } = useProductLabels()
 
