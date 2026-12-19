@@ -167,7 +167,15 @@ func RegisterAdmin(r *gin.Engine, prefix string, fsys fs.FS) error {
 //
 // 由于 NoRoute 在所有显式路由（API、uploads、health、admin）之后才匹配，
 // 这里不需要做路径前缀剥离；命中真实文件返回文件，否则 fallback 到 index.html。
+// RegisterUser 见 RegisterUserWithSEO（无服务端 SEO 注入）。
 func RegisterUser(r *gin.Engine, fsys fs.FS) error {
+	return RegisterUserWithSEO(r, fsys, nil)
+}
+
+// RegisterUserWithSEO 同 RegisterUser；seoHead 非 nil 时按请求路径生成
+// <head> SEO 片段（title/description/OG/canonical/JSON-LD）注入 SPA 空壳，
+// 让不执行 JS 的爬虫与分享抓取也能拿到站点 meta。返回空串则不注入。
+func RegisterUserWithSEO(r *gin.Engine, fsys fs.FS, seoHead func(path string) string) error {
 	if r == nil {
 		return errors.New("nil gin engine")
 	}
@@ -182,10 +190,21 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 
 	fileServer := http.FileServer(http.FS(fsys))
 
+	serveShell := func(c *gin.Context) {
+		body := indexCached
+		if seoHead != nil {
+			if snippet := seoHead(c.Request.URL.Path); snippet != "" {
+				body = bytes.Replace(body, []byte("<title></title>"), nil, 1)
+				body = bytes.Replace(body, []byte("</head>"), []byte(snippet+"</head>"), 1)
+			}
+		}
+		serveIndex(c, body)
+	}
+
 	r.NoRoute(func(c *gin.Context) {
 		fp := strings.TrimPrefix(c.Request.URL.Path, "/")
 		if fp == "" || fp == "index.html" {
-			serveIndex(c, indexCached)
+			serveShell(c)
 			return
 		}
 		if hasFile(fsys, fp) {
@@ -200,7 +219,7 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 			c.String(http.StatusNotFound, "404 page not found")
 			return
 		}
-		serveIndex(c, indexCached)
+		serveShell(c)
 	})
 	return nil
 }

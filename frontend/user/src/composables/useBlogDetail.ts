@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/app'
 import { postAPI } from '../api'
 import { debounceAsync } from '../utils/debounce'
 import { useLocalized } from './useProduct'
+import { useHead } from '@unhead/vue'
 import { usePageSeo } from './usePageSeo'
 
 /**
@@ -43,6 +44,28 @@ export function useBlogDetail() {
     image: () => post.value?.thumbnail || '',
     canonicalPath: () => `/blog/${(route.params.slug as string) || ''}`,
     type: () => 'article',
+  })
+
+  useHead({
+    script: () => {
+      if (!post.value) return []
+      const base = String(appStore.config?.brand?.site_url || '').replace(/\/+$/, '') || window.location.origin
+      const ld: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: getLocalizedText(post.value.title),
+        description: getLocalizedText(post.value.summary),
+        url: `${base}/blog/${post.value.slug || route.params.slug}`,
+        datePublished: post.value.published_at || post.value.created_at,
+        dateModified: post.value.updated_at || post.value.published_at || post.value.created_at,
+        author: { '@type': 'Organization', name: appStore.config?.brand?.site_name || '' },
+      }
+      if (post.value.thumbnail) {
+        const img = String(post.value.thumbnail)
+        ld.image = /^https?:\/\//.test(img) ? img : base + (img.startsWith('/') ? img : '/' + img)
+      }
+      return [{ type: 'application/ld+json', innerHTML: JSON.stringify(ld) }]
+    },
   })
 
   const backLink = computed(() => {

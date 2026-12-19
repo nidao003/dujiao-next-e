@@ -318,7 +318,10 @@ import {
 import { useAppStore } from '../../stores/app'
 import { getImageUrl } from '../../utils/image'
 
+import { usePageSeo } from '../../composables/usePageSeo'
+
 const { t, locale } = useI18n()
+usePageSeo({ title: () => t('vault.beginner.title'), description: () => t('vault.beginner.subtitle'), canonicalPath: () => '/beginner' })
 const appStore = useAppStore()
 
 // Plus 商品页（站内新页面打开，向导页保持不动）

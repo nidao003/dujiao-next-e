@@ -56,6 +56,13 @@ export function usePageSeo(options: PageSeoOptions = {}) {
     return localized ? String(localized).trim() : ''
   })
 
+  const siteKeywords = computed(() => {
+    const lang = appStore.locale
+    const seo = appStore.config?.seo
+    const localized = seo?.keywords?.[lang]
+    return localized ? String(localized).trim() : ''
+  })
+
   const defaultImage = computed(() => {
     const seo = appStore.config?.seo as { default_og_image?: string } | undefined
     return seo?.default_og_image ? String(seo.default_og_image).trim() : ''
@@ -115,6 +122,9 @@ export function usePageSeo(options: PageSeoOptions = {}) {
 
       if (fullDescription.value) {
         tags.push({ name: 'description', content: fullDescription.value })
+      }
+      if (siteKeywords.value) {
+        tags.push({ name: 'keywords', content: siteKeywords.value })
       }
 
       const ogType = (options.type?.() && String(options.type()).trim()) || 'website'

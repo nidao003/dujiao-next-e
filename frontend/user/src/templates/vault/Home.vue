@@ -35,7 +35,7 @@
               <h3 class="mt-2 line-clamp-2 text-xl font-bold leading-snug transition-colors group-hover:text-primary">{{ getLocalizedText(leadPost.title) }}</h3>
               <p v-if="getLocalizedText(leadPost.summary)" class="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{{ getLocalizedText(leadPost.summary) }}</p>
             </div>
-            <img v-if="leadPost.thumbnail" :src="getImageUrl(leadPost.thumbnail)" alt="" class="h-16 w-16 shrink-0 rounded-2xl object-cover" />
+            <img v-if="leadPost.thumbnail" :src="getImageUrl(leadPost.thumbnail)" :alt="getLocalizedText(leadPost.title)" class="h-16 w-16 shrink-0 rounded-2xl object-cover" />
           </RouterLink>
 
           <ol v-if="posts.length > 1" class="mx-1 divide-y border-t">
