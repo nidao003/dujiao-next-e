@@ -73,6 +73,24 @@
               </a>
             </article>
           </div>
+
+          <article class="mt-3 rounded-3xl border-2 border-dashed border-[color:var(--duck)] bg-card p-5">
+            <div class="flex flex-wrap items-center gap-2">
+              <Home class="h-6 w-6 shrink-0 text-[color:var(--duck)]" />
+              <h3 class="text-[18px] font-extrabold">{{ t('beginner.homeTitle') }}</h3>
+              <span class="rounded-full bg-[color:var(--duck-soft)] px-2.5 py-0.5 text-[12px] font-bold text-[color:var(--duck-strong)]">{{ t('beginner.homeBadge') }}</span>
+            </div>
+            <p class="mt-2.5 text-[15px] font-bold text-[color:var(--duck-strong)]">{{ t('beginner.homePrice') }}</p>
+            <p class="mt-1.5 flex gap-1.5 text-[14px] leading-relaxed text-muted-foreground">
+              <Check class="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--duck)]" /><span>{{ t('beginner.homePros') }}</span>
+            </p>
+            <p class="mt-1 flex gap-1.5 text-[14px] leading-relaxed text-muted-foreground">
+              <Info class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ t('beginner.homeCons') }}</span>
+            </p>
+            <a href="https://sufe.us/register?code=nTTVDxLI" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto">
+              {{ t('beginner.openSite') }} <ExternalLink class="h-4 w-4" />
+            </a>
+          </article>
           <p class="mt-4 text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.s1Note') }}</p>
           <label class="mt-5 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border bg-[color:var(--surface-2)] px-4 py-3">
             <input v-model="vpnDone" type="checkbox" class="h-6 w-6 shrink-0 accent-[#e8930c]" />
@@ -112,6 +130,13 @@
             {{ t('beginner.s2Full') }} <ExternalLink class="h-4 w-4" />
           </a>
         </div>
+        <a href="https://sufe.us/register?code=nTTVDxLI" target="_blank" rel="noopener noreferrer" class="mt-4 flex items-start gap-3 rounded-3xl border-2 border-dashed border-[color:var(--duck)] p-4 transition hover:bg-[color:var(--duck-soft)]">
+          <Home class="mt-0.5 h-6 w-6 shrink-0 text-[color:var(--duck)]" />
+          <span class="min-w-0">
+            <span class="block text-[15px] font-extrabold">{{ t('beginner.homeTitle') }} <ExternalLink class="inline h-4 w-4" /></span>
+            <span class="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.homePrice') }}</span>
+          </span>
+        </a>
       </section>
 
       <!-- 第 3 步：账号二选一 -->
@@ -265,7 +290,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Check, CheckCircle2, ChevronLeft, ChevronRight, Compass, ExternalLink, Globe,
-  Info, Loader2, MessageSquareText, Newspaper, PartyPopper, RefreshCw, RotateCcw,
+  Home, Info, Loader2, MessageSquareText, Newspaper, PartyPopper, RefreshCw, RotateCcw,
   Sprout, TicketCheck,
 } from 'lucide-vue-next'
 import { useAppStore } from '../stores/app'
