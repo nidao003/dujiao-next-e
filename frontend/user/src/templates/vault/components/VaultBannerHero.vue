@@ -60,10 +60,6 @@
             <a href="/redeem" class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/45 bg-black/30 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-black/45">
               {{ t('vault.redeemNow') }}
             </a>
-            <RouterLink to="/beginner" class="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#fff3c4] px-5 py-2.5 text-sm font-bold text-[color:var(--ink)] transition hover:scale-[1.03]">
-              <Sprout class="h-4 w-4" />
-              {{ t('vault.beginnerEntry') }}
-            </RouterLink>
           </div>
         </div>
 
@@ -86,7 +82,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, ChevronLeft, ChevronRight, PawPrint, Sprout } from 'lucide-vue-next'
+import { ArrowRight, ChevronLeft, ChevronRight, PawPrint } from 'lucide-vue-next'
 import { useBannerCarousel } from '../../../composables/useBannerCarousel'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
