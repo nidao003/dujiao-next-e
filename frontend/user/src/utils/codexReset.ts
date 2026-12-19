@@ -145,3 +145,69 @@ export async function fetchCodexResetForecast(now: number = Date.now()): Promise
   })()
   return inflight
 }
+
+/** Antigravity 全员 Gemini 重置（CC BY 4.0 数据）：只报已核实历史，不做概率。 */
+export interface AntigravityReset {
+  lastAt: string
+  ageDays: number
+  total: number | null
+  medianGapDays: number | null
+  summaryZh: string | null
+  summaryEn: string | null
+  sourceUrl: string | null
+  updatedAt: string | null
+}
+
+const AGY_URL = 'https://antigravityreset.online/api/latest.json'
+const AGY_CACHE_KEY = 'antigravity-reset-v1'
+const AGY_TTL_MS = 30 * 60 * 1000
+
+export function parseAntigravityReset(raw: unknown, now: number = Date.now()): AntigravityReset | null {
+  const root = asRecord(raw)
+  const latest = root ? asRecord(root.latest) : null
+  if (!latest) return null
+  const lastAt = asIsoDate(latest.announced_at)
+  if (!lastAt) return null
+  const summary = asRecord(latest.summary)
+  const stats = root ? asRecord(root.stats) : null
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return {
+    lastAt,
+    ageDays: Math.max(0, (now - Date.parse(lastAt)) / 86400000),
+    total: stats ? num(stats.total_resets) : null,
+    medianGapDays: stats ? num(stats.median_gap_days) : null,
+    summaryZh: summary && typeof summary.zh === 'string' ? summary.zh : null,
+    summaryEn: summary && typeof summary.en === 'string' ? summary.en : null,
+    sourceUrl: typeof latest.source_url === 'string' && latest.source_url ? latest.source_url : null,
+    updatedAt: root ? asIsoDate(root.generated_at) : null,
+  }
+}
+
+export async function fetchAntigravityReset(now: number = Date.now()): Promise<AntigravityReset | null> {
+  try {
+    const raw = localStorage.getItem(AGY_CACHE_KEY)
+    if (raw) {
+      const entry = JSON.parse(raw) as { fetchedAt: number; data: AntigravityReset }
+      if (entry && now - entry.fetchedAt <= AGY_TTL_MS && entry.data) {
+        return { ...entry.data, ageDays: Math.max(0, (now - Date.parse(entry.data.lastAt)) / 86400000) }
+      }
+    }
+  } catch { /* 继续走网络 */ }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  try {
+    const res = await fetch(AGY_URL, { signal: controller.signal, headers: { Accept: 'application/json' } })
+    if (!res.ok) return null
+    const data = parseAntigravityReset(await res.json(), Date.now())
+    if (data) {
+      try {
+        localStorage.setItem(AGY_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), data }))
+      } catch { /* 忽略 */ }
+    }
+    return data
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
