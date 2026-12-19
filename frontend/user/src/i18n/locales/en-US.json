@@ -294,7 +294,8 @@
     "disclaimer": "Unofficial, experimental forecast based on historical reset cadence. For reference only — no reset time is guaranteed.",
     "viewDetail": "View reset details",
     "commitmentChance": "Reset chance in the promised window",
-    "commitmentBy": "Officially promised · by {time}"
+    "commitmentBy": "Officially promised · by {time}",
+    "cadenceRef": "Historical cadence reference (official promise not included): 24h {p24}% · 48h {p48}%"
   },
   "resetPage": {
     "pageTitle": "Quota reset radar",
@@ -338,7 +339,7 @@
     "agyLast": "Last global reset: {date} (waiting {days} days)",
     "agyStats": "{total} resets on record · median gap {median} days",
     "agyNone": "History is unavailable right now. Check back later.",
-    "commitmentNote": "Shown above: the official promised-window chance. The cadence model does not include the official signal, so its numbers are hidden during the promise window to avoid two conflicting figures.",
+    "commitmentNote": "Above is the official promised-window chance — that is the number to watch. Historical cadence reference (official signal not included): 24h {p24}% · 48h {p48}%, background only, not merged with the promise.",
     "signalSource": "View official signal"
   },
   "atelier": {
