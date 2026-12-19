@@ -87,6 +87,9 @@
             <p class="mt-1 flex gap-1.5 text-[14px] leading-relaxed text-muted-foreground">
               <Info class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ t('vault.beginner.homeCons') }}</span>
             </p>
+            <p class="mt-3 flex gap-1.5 rounded-2xl bg-[color:var(--teal-soft)] px-3.5 py-3 text-[14px] font-semibold leading-relaxed text-[color:var(--teal-strong)]">
+              <Info class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ t('vault.beginner.homeWarn') }}</span>
+            </p>
             <a href="https://sufe.us/register?code=nTTVDxLI" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border-2 border-[color:var(--teal)] px-5 py-3 text-[15px] font-bold text-[color:var(--teal-strong)] transition hover:bg-[color:var(--red-soft)] sm:w-auto">
               {{ t('vault.beginner.openSite') }} <ExternalLink class="h-4 w-4" />
             </a>
@@ -135,6 +138,7 @@
           <span class="min-w-0">
             <span class="block text-[15px] font-extrabold">{{ t('vault.beginner.homeTitle') }} <ExternalLink class="inline h-4 w-4" /></span>
             <span class="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">{{ t('vault.beginner.homePrice') }}</span>
+            <span class="mt-1 block text-[13px] font-semibold leading-relaxed text-[color:var(--teal-strong)]">{{ t('vault.beginner.homeWarnShort') }}</span>
           </span>
         </a>
       </section>
