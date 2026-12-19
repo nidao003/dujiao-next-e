@@ -95,6 +95,22 @@
             </a>
           </article>
 
+
+          <article class="mt-3 rounded-3xl border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] p-5">
+            <div class="flex flex-wrap items-center gap-2">
+              <MessageSquareText class="h-6 w-6 shrink-0 text-[color:var(--duck-strong)]" />
+              <h3 class="text-[18px] font-extrabold">{{ t('beginner.supportTitle') }}</h3>
+            </div>
+            <p class="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{{ t('beginner.supportDesc') }}</p>
+            <div class="mt-4 flex flex-wrap gap-3">
+              <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-ink)] transition hover:bg-[color:var(--duck-hover)]">
+                {{ t('beginner.supportTg') }} <ExternalLink class="h-4 w-4" />
+              </a>
+              <a href="mailto:support@tyforge.com" class="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full border-2 border-[color:var(--duck)] bg-card px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)]">
+                support@tyforge.com
+              </a>
+            </div>
+          </article>
           <p class="mt-4 text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.s1Note') }}</p>
           <label class="mt-5 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border bg-[color:var(--surface-2)] px-4 py-3">
             <input v-model="vpnDone" type="checkbox" class="h-6 w-6 shrink-0 accent-[#e8930c]" />
@@ -141,6 +157,12 @@
             <span class="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">{{ t('beginner.homePrice') }}</span>
             <span class="mt-1 block text-[13px] font-semibold leading-relaxed text-[color:var(--duck-strong)]">{{ t('beginner.homeWarnShort') }}</span>
           </span>
+        </a>
+
+        <a href="https://t.me/NIDAO003" target="_blank" rel="noopener noreferrer" class="mt-3 flex min-h-[48px] items-center gap-2.5 rounded-full border-2 border-[color:var(--duck)] bg-[color:var(--duck-soft)] px-4 py-2.5 text-[14px] font-bold text-[color:var(--duck-strong)] transition hover:bg-card">
+          <MessageSquareText class="h-5 w-5 shrink-0" />
+          <span class="min-w-0">{{ t('beginner.supportShort') }}</span>
+          <ExternalLink class="ml-auto h-4 w-4 shrink-0" />
         </a>
       </section>
 
