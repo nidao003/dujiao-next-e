@@ -102,6 +102,9 @@
               <span class="rounded-full bg-card px-2.5 py-0.5 text-[12px] font-bold text-[color:var(--teal-strong)]">{{ t('vault.beginner.setupBadge') }}</span>
             </div>
             <p class="mt-2.5 text-[15px] font-bold text-[color:var(--teal-strong)]">{{ t('vault.beginner.setupPrice') }}</p>
+            <p class="mt-2 flex gap-1.5 rounded-2xl bg-card px-3.5 py-3 text-[14px] font-bold leading-relaxed text-[color:var(--teal-strong)]">
+              <Info class="mt-0.5 h-4 w-4 shrink-0" /><span>{{ t('vault.beginner.setupFeeNote', { price: plusPriceText }) }}</span>
+            </p>
             <p class="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{{ t('vault.beginner.setupDesc') }}</p>
             <a href="/products/basic-network-setup" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl bg-[color:var(--teal)] px-5 py-3 text-[15px] font-bold text-white transition hover:bg-[color:var(--teal-strong)] sm:w-auto">
               {{ t('vault.beginner.setupCta') }} <ExternalLink class="h-4 w-4" />
@@ -292,7 +295,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Check, ChevronLeft, ChevronRight, ExternalLink, Globe,
@@ -302,6 +305,7 @@ import {
 import BeginnerIpCards from '../../components/BeginnerIpCards.vue'
 import { useAppStore } from '../../stores/app'
 import { getImageUrl } from '../../utils/image'
+import { productAPI } from '../../api'
 
 import { usePageSeo } from '../../composables/usePageSeo'
 
@@ -311,6 +315,14 @@ const appStore = useAppStore()
 
 // Plus 商品页（站内新页面打开，向导页保持不动）
 const plusUrl = '/products/chatgpt-plus-ph-cdk'
+const plusPriceText = ref('—')
+onMounted(async () => {
+  try {
+    const res = await productAPI.detail('chatgpt-plus-ph-cdk')
+    const amount = Number(res.data?.data?.promotion_price_amount || res.data?.data?.price_amount)
+    if (Number.isFinite(amount) && amount > 0) plusPriceText.value = `¥${Number.isInteger(amount) ? amount : amount.toFixed(2)}`
+  } catch { /* 取价失败时保留占位，文案仍提示以商品页为准 */ }
+})
 
 // 三家 VPN：按新手友好程度排序 iKuuu > 三元店 > Kitty，链接含推荐码（页面已明示）
 const vpns = [
