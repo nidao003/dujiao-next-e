@@ -63,6 +63,65 @@
         {{ t('resetPage.loadFail') }}
       </p>
 
+
+      <!-- 重置日历：最近两个 UTC 月，已核实全局重置与存储重置动态分开标 -->
+      <div v-if="calendar" class="mt-6 rounded-3xl bg-white/70 p-4 sm:p-5">
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 class="text-[17px] font-extrabold" :class="isVault ? 'text-[#173d2a]' : 'text-[#3a2c00]'">
+            {{ t('resetPage.calendarTitle') }}
+          </h3>
+          <p class="text-[13px]" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">{{ t('resetPage.calendarDesc') }}</p>
+        </div>
+
+        <div class="mt-4 grid gap-5 md:grid-cols-2">
+          <div v-for="month in calendar.months" :key="`${month.year}-${month.month}`">
+            <div class="text-center text-[14px] font-extrabold tabular-nums" :class="isVault ? 'text-[#173d2a]' : 'text-[#3a2c00]'">
+              {{ monthLabel(month.year, month.month) }}
+            </div>
+            <div class="mt-2 grid grid-cols-7 gap-1 text-center text-[11px] font-bold opacity-60" aria-hidden="true">
+              <span v-for="weekday in weekdayLabels" :key="weekday">{{ weekday }}</span>
+            </div>
+            <div class="mt-1 grid grid-cols-7 gap-1">
+              <span v-for="blank in month.leadingBlanks" :key="`blank-${blank}`" aria-hidden="true"></span>
+              <span
+                v-for="day in month.days"
+                :key="day.date"
+                class="flex aspect-square min-h-8 items-center justify-center rounded-lg border text-[12.5px] font-bold tabular-nums sm:min-h-9"
+                :class="calendarDayClass(day.kind, day.future)"
+                :title="calendarDayTitle(day)"
+                :aria-label="calendarDayTitle(day)"
+              >
+                {{ day.day }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12.5px] font-bold" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-3 w-3 rounded" :class="isVault ? 'bg-[#2f7d5b]' : 'bg-[#f5b301]'" aria-hidden="true"></span>
+            {{ t('resetPage.calendarVerified') }}
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-3 w-3 rounded bg-[#e07a3f]" aria-hidden="true"></span>
+            {{ t('resetPage.calendarLast') }}
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-3 w-3 rounded border border-dashed border-[#4a90c2]" aria-hidden="true"></span>
+            {{ t('resetPage.calendarBanked') }}
+          </span>
+        </div>
+        <p v-if="calendarStatsText" class="mt-3 text-[13px] font-bold" :class="isVault ? 'text-[#173d2a]' : 'text-[#3a2c00]'">
+          {{ calendarStatsText }}
+        </p>
+        <p class="mt-1.5 text-[12.5px] leading-relaxed opacity-80" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+          {{ t('resetPage.calendarNote') }}
+        </p>
+      </div>
+      <p v-else-if="loaded" class="mt-5 rounded-2xl bg-white/70 px-4 py-3 text-[13.5px]" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
+        {{ t('resetPage.calendarLoadFail') }}
+      </p>
+
       <!-- 数据源条款要求同屏注明来源：最小字号页脚归属，不醒目呈现 -->
       <p class="mt-1 text-[10px] leading-relaxed opacity-50" :class="isVault ? 'text-[#3d5c4b]' : 'text-[#6b5200]'">
         <a href="https://codex-reset.com" target="_blank" rel="noopener noreferrer" class="underline decoration-dotted underline-offset-2 hover:opacity-80">Data: codex-reset.com</a>
@@ -140,8 +199,12 @@ import { ArrowRight, Check, ExternalLink, Radar, Sparkles } from 'lucide-vue-nex
 import {
   codexResetDisplayStats,
   fetchAntigravityReset,
+  fetchCodexResetCalendar,
   fetchCodexResetForecast,
   type AntigravityReset,
+  type CodexResetCalendar,
+  type CodexResetCalendarDay,
+  type CodexResetCalendarDayKind,
   type CodexResetForecast,
 } from '../utils/codexReset'
 
@@ -152,6 +215,7 @@ const isVault = computed(() => props.variant === 'vault')
 const forecast = ref<CodexResetForecast | null>(null)
 const loaded = ref(false)
 const agy = ref<AntigravityReset | null>(null)
+const calendar = ref<CodexResetCalendar | null>(null)
 
 const stats = computed(() => {
   if (!forecast.value) return []
@@ -201,10 +265,58 @@ const agyUpdatedText = computed(() =>
   formatDate(agy.value?.updatedAt ?? null, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
 )
 
+const weekdayLabels = computed(() => {
+  const formatter = new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' })
+  // 2026-12-20 是周日，用它生成周日到周六的本地化表头。
+  return Array.from({ length: 7 }, (_, i) => formatter.format(new Date(Date.UTC(2026, 11, 20 + i))))
+})
+
+const monthLabel = (year: number, month: number): string =>
+  new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(year, month - 1, 1)))
+
+const calendarDayClass = (kind: CodexResetCalendarDayKind, future: boolean): string => {
+  const futureClass = future ? ' opacity-45' : ''
+  if (kind === 'last') return `border-[#e07a3f] bg-[#e07a3f] text-white${futureClass}`
+  if (kind === 'reset') {
+    return isVault.value
+      ? `border-[#2f7d5b] bg-[#2f7d5b] text-white${futureClass}`
+      : `border-[#f5b301] bg-[#f5b301] text-[#3a2c00]${futureClass}`
+  }
+  if (kind === 'banked') return `border-dashed border-[#4a90c2] bg-white/60 text-[#2f6f9f]${futureClass}`
+  return isVault.value
+    ? `border-[#d8ecdf] bg-white/45 text-[#3d5c4b]${futureClass}`
+    : `border-[#ffedb3] bg-white/45 text-[#6b5200]${futureClass}`
+}
+
+const calendarDayTitle = (day: CodexResetCalendarDay): string => {
+  const label = day.kind === 'last'
+    ? t('resetPage.calendarLast')
+    : day.kind === 'reset'
+      ? t('resetPage.calendarVerified')
+      : day.kind === 'banked'
+        ? t('resetPage.calendarBanked')
+        : ''
+  return label ? `${day.date} · ${label}` : day.date
+}
+
+const calendarStatsText = computed(() => {
+  const c = calendar.value
+  if (!c || c.medianGapDays == null || c.recentMedianGapDays == null || !c.trackedSince) return ''
+  const since = new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${c.trackedSince}T00:00:00Z`))
+  return t('resetPage.calendarStats', {
+    median: c.medianGapDays.toFixed(1),
+    recent: c.recentMedianGapDays.toFixed(1),
+    since,
+  })
+})
+
 onMounted(async () => {
-  const [f, a] = await Promise.all([fetchCodexResetForecast(), fetchAntigravityReset()])
+  const [f, a, c] = await Promise.all([fetchCodexResetForecast(), fetchAntigravityReset(), fetchCodexResetCalendar()])
   forecast.value = f
   agy.value = a
+  calendar.value = c
   loaded.value = true
 })
 </script>

@@ -21,7 +21,7 @@ export interface CodexResetForecast {
 }
 
 const API_URL = 'https://codex-reset.com/api/forecast'
-const CACHE_KEY = 'codex-reset-forecast-v1'
+const CACHE_KEY = 'codex-reset-forecast-v2'
 const CACHE_TTL_MS = 5 * 60 * 1000
 const FETCH_TIMEOUT_MS = 6000
 /** 数据本身超过这个年龄视为过期，宁可不显示也不拿旧数充实时 */
@@ -42,8 +42,17 @@ export function parseCodexResetForecast(raw: unknown, now: number = Date.now()):
   if (!root) return null
   const probabilities = asRecord(root.probabilities)
   if (!probabilities) return null
-  const prob24h = probabilities.rounded_24h
-  const prob48h = probabilities.rounded_48h
+  // 原站首页展示 reset_outlook：全局重置或新增 banked（存储）重置的合并概率；
+  // 顶层 probabilities 只是纯全局口径，两者不可混用。优先合并口径与原站对齐。
+  const outlook = asRecord(root.reset_outlook)
+  const outlookProbabilities = outlook?.scope === 'global_or_new_banked'
+    ? asRecord(outlook.probabilities)
+    : null
+  const useOutlook = outlookProbabilities
+    && isPercent(outlookProbabilities.rounded_24h)
+    && isPercent(outlookProbabilities.rounded_48h)
+  const prob24h = useOutlook ? outlookProbabilities.rounded_24h : probabilities.rounded_24h
+  const prob48h = useOutlook ? outlookProbabilities.rounded_48h : probabilities.rounded_48h
   if (!isPercent(prob24h) || !isPercent(prob48h)) return null
 
   const updatedAt = asIsoDate(root.updated_at)
@@ -74,7 +83,7 @@ export function parseCodexResetForecast(raw: unknown, now: number = Date.now()):
   return {
     prob24h: Math.round(prob24h),
     prob48h: Math.round(prob48h),
-    confidence: typeof root.confidence === 'string' && root.confidence ? root.confidence : null,
+    confidence: useOutlook && typeof outlook?.confidence === 'string' && outlook.confidence ? outlook.confidence : (typeof root.confidence === 'string' && root.confidence ? root.confidence : null),
     lastResetAt: asIsoDate(root.last_reset_at),
     ageDays,
     updatedAt,
@@ -160,6 +169,171 @@ export async function fetchCodexResetForecast(now: number = Date.now()): Promise
     }
   })()
   return inflight
+}
+
+/** Codex 重置日历：/api/timeline 已核实全局重置 + 存储重置动态（日期按 UTC）。 */
+export type CodexResetCalendarDayKind = 'reset' | 'last' | 'banked' | null
+
+export interface CodexResetCalendarDay {
+  date: string
+  day: number
+  kind: CodexResetCalendarDayKind
+  future: boolean
+}
+
+export interface CodexResetCalendarMonth {
+  year: number
+  month: number
+  leadingBlanks: number
+  days: CodexResetCalendarDay[]
+}
+
+export interface CodexResetCalendar {
+  months: CodexResetCalendarMonth[]
+  updatedAt: string
+  medianGapDays: number | null
+  recentMedianGapDays: number | null
+  trackedSince: string | null
+}
+
+const TIMELINE_API_URL = 'https://codex-reset.com/api/timeline'
+const TIMELINE_CACHE_KEY = 'codex-reset-calendar-v1'
+const TIMELINE_CACHE_TTL_MS = 30 * 60 * 1000
+
+const isCalendarDate = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const [year = 0, month = 0, day = 0] = v.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+const median = (values: number[]): number | null => {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? (sorted[mid] ?? null) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2
+}
+
+const roundOne = (v: number | null): number | null => (v == null ? null : Math.round(v * 10) / 10)
+
+/** 解析 /api/timeline，只保留已核实全局重置与存储重置动态，生成最近两个 UTC 月。 */
+export function parseCodexResetCalendar(raw: unknown, now: number = Date.now()): CodexResetCalendar | null {
+  const root = asRecord(raw)
+  if (!root || !Array.isArray(root.events)) return null
+  const updatedAt = asIsoDate(root.updated_at)
+  if (!updatedAt) return null
+  const ageMs = now - Date.parse(updatedAt)
+  if (ageMs > MAX_DATA_AGE_MS || ageMs < -MAX_DATA_AGE_MS) return null
+
+  const resetDates = new Set<string>()
+  const bankedDates = new Set<string>()
+  const resetTimes: number[] = []
+  for (const item of root.events) {
+    const event = asRecord(item)
+    if (!event || !isCalendarDate(event.date)) continue
+    if (event.group === 'reset' && event.confirmed === true) {
+      resetDates.add(event.date)
+      const announcedAt = asIsoDate(event.announced_at)
+      if (announcedAt) resetTimes.push(Date.parse(announcedAt))
+    } else if (event.group === 'credits') {
+      bankedDates.add(event.date)
+    }
+  }
+  if (!resetDates.size) return null
+
+  const sortedResetDates = [...resetDates].sort()
+  const lastResetDate = sortedResetDates[sortedResetDates.length - 1]
+  const today = new Date(now)
+  const todayKey = today.toISOString().slice(0, 10)
+  const months: CodexResetCalendarMonth[] = []
+  for (const offset of [-1, 0]) {
+    const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset, 1))
+    const year = first.getUTCFullYear()
+    const month = first.getUTCMonth() + 1
+    const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const days: CodexResetCalendarDay[] = []
+    for (let day = 1; day <= dayCount; day++) {
+      const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const kind: CodexResetCalendarDayKind = date === lastResetDate
+        ? 'last'
+        : resetDates.has(date)
+          ? 'reset'
+          : bankedDates.has(date)
+            ? 'banked'
+            : null
+      days.push({ date, day, kind, future: date > todayKey })
+    }
+    months.push({ year, month, leadingBlanks: first.getUTCDay(), days })
+  }
+
+  const uniqueResetTimes = [...new Set(resetTimes)].sort((a, b) => a - b)
+  const gaps = uniqueResetTimes.slice(1).map((time, i) => (time - (uniqueResetTimes[i] ?? time)) / 86400000)
+  const latestResetTime = uniqueResetTimes[uniqueResetTimes.length - 1] ?? now
+  const recentGaps = gaps.filter((_, i) => (uniqueResetTimes[i + 1] ?? 0) >= latestResetTime - 30 * 86400000)
+
+  return {
+    months,
+    updatedAt,
+    medianGapDays: roundOne(median(gaps)),
+    recentMedianGapDays: roundOne(median(recentGaps)),
+    trackedSince: sortedResetDates[0] ?? null,
+  }
+}
+
+interface CalendarCacheEntry {
+  fetchedAt: number
+  calendar: CodexResetCalendar
+}
+
+let calendarMemoryCache: CalendarCacheEntry | null = null
+let calendarInflight: Promise<CodexResetCalendar | null> | null = null
+
+/** 取重置日历：30 分钟缓存；失败返回 null，不拿旧日历冒充最新。 */
+export async function fetchCodexResetCalendar(now: number = Date.now()): Promise<CodexResetCalendar | null> {
+  if (calendarMemoryCache && now - calendarMemoryCache.fetchedAt <= TIMELINE_CACHE_TTL_MS) {
+    return calendarMemoryCache.calendar
+  }
+  try {
+    const raw = localStorage.getItem(TIMELINE_CACHE_KEY)
+    if (raw) {
+      const entry = JSON.parse(raw) as CalendarCacheEntry
+      if (
+        entry
+        && typeof entry.fetchedAt === 'number'
+        && now - entry.fetchedAt <= TIMELINE_CACHE_TTL_MS
+        && entry.calendar
+        && now - Date.parse(entry.calendar.updatedAt) <= MAX_DATA_AGE_MS
+      ) {
+        calendarMemoryCache = { fetchedAt: now, calendar: entry.calendar }
+        return entry.calendar
+      }
+    }
+  } catch { /* 继续走网络 */ }
+  if (calendarInflight) return calendarInflight
+
+  calendarInflight = (async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    try {
+      const res = await fetch(TIMELINE_API_URL, { signal: controller.signal, headers: { Accept: 'application/json' } })
+      if (!res.ok) return null
+      const calendar = parseCodexResetCalendar(await res.json(), Date.now())
+      if (calendar) {
+        const entry = { fetchedAt: Date.now(), calendar }
+        calendarMemoryCache = entry
+        try {
+          localStorage.setItem(TIMELINE_CACHE_KEY, JSON.stringify(entry))
+        } catch { /* localStorage 不可用时只用内存缓存 */ }
+      }
+      return calendar
+    } catch {
+      return null
+    } finally {
+      clearTimeout(timer)
+      calendarInflight = null
+    }
+  })()
+  return calendarInflight
 }
 
 /** Antigravity 全员 Gemini 重置（CC BY 4.0 数据）：只报已核实历史，不做概率。 */

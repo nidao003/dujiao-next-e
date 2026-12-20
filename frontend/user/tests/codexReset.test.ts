@@ -67,3 +67,61 @@ test('display stats: commitment replaces model probabilities, never side by side
     { kind: 'next48h', percent: 19 },
   ])
 })
+
+test('prefers reset_outlook combined global-or-banked probabilities like source homepage', () => {
+  const f = parseCodexResetForecast({
+    ...sample,
+    official_signal: null,
+    probabilities: { rounded_24h: 11, rounded_48h: 20 },
+    confidence: 'medium',
+    reset_outlook: {
+      scope: 'global_or_new_banked',
+      confidence: 'low',
+      probabilities: { rounded_24h: 18, rounded_48h: 32 },
+    },
+  }, NOW)
+  assert.ok(f)
+  assert.equal(f.prob24h, 18)
+  assert.equal(f.prob48h, 32)
+  assert.equal(f.confidence, 'low')
+})
+
+test('calendar marks verified resets, latest reset and banked updates in UTC months', async () => {
+  const { parseCodexResetCalendar } = await import('../src/utils/codexReset.ts')
+  const calendar = parseCodexResetCalendar({
+    updated_at: '2026-12-20T15:21:48.000Z',
+    events: [
+      { date: '2026-11-01', group: 'credits', confirmed: true, announced_at: '2026-11-01T22:32:56.000Z' },
+      { date: '2026-11-12', group: 'credits', confirmed: true, announced_at: '2026-11-12T22:28:26.000Z' },
+      { date: '2026-11-24', group: 'credits', confirmed: true, announced_at: '2026-11-24T18:43:21.000Z' },
+      { date: '2026-11-26', group: 'credits', confirmed: true, announced_at: '2026-11-26T06:01:43.000Z' },
+      { date: '2026-12-02', group: 'reset', confirmed: true, announced_at: '2026-12-02T04:46:02.000Z' },
+      { date: '2026-12-03', group: 'reset', confirmed: true, announced_at: '2026-12-03T07:27:55.000Z' },
+      { date: '2026-12-12', group: 'reset', confirmed: true, announced_at: '2026-12-12T04:00:02.000Z' },
+      { date: '2026-12-12', group: 'reset', confirmed: false, announced_at: '2026-12-12T04:09:55.000Z' },
+      { date: '2026-12-19', group: 'reset', confirmed: true, announced_at: '2026-12-19T21:56:02.000Z' },
+      { date: '2026-12-19', group: 'reset', confirmed: false, announced_at: '2026-12-19T22:21:11.000Z' },
+    ],
+  }, Date.parse('2026-12-20T15:22:00.000Z'))
+
+  assert.ok(calendar)
+  assert.deepEqual(calendar.months.map((m) => `${m.year}-${m.month}`), ['2026-11', '2026-12'])
+  const kind = (date: string) => calendar.months.flatMap((m) => m.days).find((d) => d.date === date)?.kind
+  assert.equal(kind('2026-11-01'), 'banked')
+  assert.equal(kind('2026-11-12'), 'banked')
+  assert.equal(kind('2026-11-24'), 'banked')
+  assert.equal(kind('2026-11-26'), 'banked')
+  assert.equal(kind('2026-12-02'), 'reset')
+  assert.equal(kind('2026-12-03'), 'reset')
+  assert.equal(kind('2026-12-12'), 'reset')
+  assert.equal(kind('2026-12-19'), 'last')
+  assert.equal(calendar.months[1].days.find((d) => d.date === '2026-12-21')?.future, true)
+})
+
+test('calendar rejects stale timeline data', async () => {
+  const { parseCodexResetCalendar } = await import('../src/utils/codexReset.ts')
+  assert.equal(parseCodexResetCalendar({
+    updated_at: '2026-12-19T00:00:00.000Z',
+    events: [{ date: '2026-12-19', group: 'reset', confirmed: true, announced_at: '2026-12-19T21:56:02.000Z' }],
+  }, Date.parse('2026-12-20T15:22:00.000Z')), null)
+})
