@@ -113,10 +113,10 @@
       "homeWarnShort": "家宽不能直连、不能单独用：前面要有入口（前置 IP）；没有入口的，要加购苏菲「三网优化」作入口，再接家宽落地。",
       "setupTitle": "还不会？找我们配置",
       "setupBadge": "人工配置",
-      "setupPrice": "¥168 · 人工交付",
+      "setupPrice": "¥168 一次性人工网络配置服务费",
       "setupDesc": "自己配不来就交给我们：VPN/家宽费用你自己付，我们提供渠道（iKuuu / 三元店 / Kitty，家宽选苏菲并配三网优化入口），然后把全部基础配置做完——单人电脑 + 手机同出口、入口 + 落地、客户端与分流规则、环境检测验收，含 7 天内同问题免费复查一次。配好支持 GPT、Gemini 等不降智使用；不含 Claude 环境。",
       "setupCta": "看基础网络配置服务",
-      "setupShort": "还不会？找我们人工配置 ¥168（VPN/家宽费用自付，我们提供渠道；支持 GPT/Gemini 不降智，不含 Claude 环境）",
+      "setupShort": "还不会？人工网络配置服务费 ¥168/次（不是 Plus 订阅费、不含 Plus；VPN/家宽费用自付）",
       "s1Check": "已装好并连上（能正常打开网页）",
       "vpn1Badge": "推荐首选 · 新手友好",
       "vpn1Price": "免费 50G/月先试 · 付费 ¥12/月 300G · 年付 ¥108",
@@ -188,7 +188,8 @@
       "doneSms": "接码服务",
       "doneIp": "IP 检测",
       "doneBlog": "新手博客",
-      "doneHome": "回首页逛逛"
+      "doneHome": "回首页逛逛",
+      "setupFeeNote": "注意：¥168 不是 ChatGPT Plus 订阅费，也不含 Plus。Plus 需另行购买，当前价 {price}（以商品页为准）。"
     },
     "smsNow": "接码服务",
     "categoryDesc": {

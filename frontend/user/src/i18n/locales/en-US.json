@@ -113,10 +113,10 @@
       "homeWarnShort": "Residential IP cannot be used directly or alone: it needs an entry point (front IP) first. Without one, add Sufe's “三网优化” as the entry, then land on the residential IP.",
       "setupTitle": "Still stuck? Let us set it up",
       "setupBadge": "Done for you",
-      "setupPrice": "¥168 · manual service",
+      "setupPrice": "¥168 one-time manual network setup fee",
       "setupDesc": "Hand it to us: you pay for the VPN/residential IP yourself and we provide the channels (iKuuu / Sanyuandian / Kitty; Sufe residential IP with its tri-network entry), then we complete the full basic setup — one person, computer + phone on the same exit, entry + landing, client and routing rules, environment checks — with one free recheck for the same issue within 7 days. Supports full-quality GPT, Gemini and similar use; Claude environment setup is not included.",
       "setupCta": "See the basic network setup service",
-      "setupShort": "Still stuck? We set it up for ¥168 (you pay VPN/residential fees, we provide channels; full-quality GPT/Gemini, no Claude environment)",
+      "setupShort": "Stuck? Manual network setup fee ¥168 once (not a Plus subscription; Plus not included; VPN/residential fees extra)",
       "s1Check": "Installed and connected (pages load normally)",
       "vpn1Badge": "Top pick · beginner friendly",
       "vpn1Price": "Free 50 GB/mo to try · ¥12/mo 300 GB · ¥108/yr",
@@ -188,7 +188,8 @@
       "doneSms": "SMS service",
       "doneIp": "IP check",
       "doneBlog": "Beginner blog",
-      "doneHome": "Back to home"
+      "doneHome": "Back to home",
+      "setupFeeNote": "Note: ¥168 is not a ChatGPT Plus subscription and does not include Plus. Plus is purchased separately; current price {price} (see product page)."
     },
     "smsNow": "SMS numbers",
     "categoryDesc": {

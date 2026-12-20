@@ -113,10 +113,10 @@
       "homeWarnShort": "家寬不能直連、不能單獨用：前面要有入口（前置 IP）；沒有入口的，要加購蘇菲「三網優化」作入口，再接家寬落地。",
       "setupTitle": "還不會？找我們配置",
       "setupBadge": "人工配置",
-      "setupPrice": "¥168 · 人工交付",
+      "setupPrice": "¥168 一次性人工網路配置服務費",
       "setupDesc": "自己配不來就交給我們：VPN/家寬費用你自己付，我們提供渠道（iKuuu / 三元店 / Kitty，家寬選蘇菲並配三網優化入口），然後把全部基礎配置做完——單人電腦 + 手機同出口、入口 + 落地、客戶端與分流規則、環境檢測驗收，含 7 天內同問題免費複查一次。配好支援 GPT、Gemini 等不降智使用；不含 Claude 環境。",
       "setupCta": "看基礎網路配置服務",
-      "setupShort": "還不會？找我們人工配置 ¥168（VPN/家寬費用自付，我們提供渠道；支援 GPT/Gemini 不降智，不含 Claude 環境）",
+      "setupShort": "還不會？人工網路配置服務費 ¥168/次（不是 Plus 訂閱費、不含 Plus；VPN/家寬費用自付）",
       "s1Check": "已裝好並連上（能正常打開網頁）",
       "vpn1Badge": "推薦首選 · 新手友好",
       "vpn1Price": "免費 50G/月先試 · 付費 ¥12/月 300G · 年付 ¥108",
@@ -188,7 +188,8 @@
       "doneSms": "接碼服務",
       "doneIp": "IP 檢測",
       "doneBlog": "新手部落格",
-      "doneHome": "回首頁逛逛"
+      "doneHome": "回首頁逛逛",
+      "setupFeeNote": "注意：¥168 不是 ChatGPT Plus 訂閱費，也不含 Plus。Plus 需另行購買，當前價 {price}（以商品頁為準）。"
     },
     "smsNow": "接碼服務",
     "categoryDesc": {
