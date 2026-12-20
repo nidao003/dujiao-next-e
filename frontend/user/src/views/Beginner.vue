@@ -124,26 +124,10 @@
         <h2 class="text-[20px] font-extrabold leading-snug sm:text-[22px]">{{ t('beginner.s2Title') }}</h2>
         <p class="mt-2 text-[15px] leading-relaxed text-muted-foreground">{{ t('beginner.s2Desc') }}</p>
 
-        <div class="mt-6 rounded-3xl bg-[color:var(--duck-soft)] p-4 text-center sm:p-5">
-          <template v-if="ipLoading">
-            <Loader2 class="mx-auto h-7 w-7 animate-spin text-[color:var(--duck)]" />
-            <p class="mt-2 text-[15px] font-semibold text-muted-foreground">{{ t('beginner.s2Checking') }}</p>
-          </template>
-          <template v-else-if="ipInfo">
-            <p class="text-[13px] font-semibold text-muted-foreground">{{ t('beginner.s2YourIp') }}</p>
-            <p class="mt-1 break-all text-[20px] font-extrabold tabular-nums">{{ ipInfo.ip }}</p>
-            <p class="mt-2 text-[15px]"><span class="text-muted-foreground">{{ t('beginner.s2Region') }}：</span><span class="font-bold">{{ regionName }}</span></p>
-            <p class="mx-auto mt-3 flex max-w-[52ch] items-start justify-center gap-1.5 text-left text-[15px] leading-relaxed">
-              <CheckCircle2 v-if="regionOk" class="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--duck)]" />
-              <Compass v-else class="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--duck)]" />
-              <span>{{ regionOk ? t('beginner.s2Good') : t('beginner.s2Suggest') }}</span>
-            </p>
-          </template>
-          <p v-else class="mx-auto max-w-[52ch] text-[15px] leading-relaxed">{{ t('beginner.s2Unknown') }}</p>
-        </div>
+        <BeginnerIpCards ref="ipCards" prefix="beginner" variant="duck" class="mt-6" />
 
         <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <button type="button" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto" @click="checkIp">
+          <button type="button" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border-2 border-[color:var(--duck)] px-5 py-3 text-[15px] font-bold text-[color:var(--duck-strong)] transition hover:bg-[color:var(--duck-soft)] sm:w-auto" @click="ipCards?.check()">
             <RefreshCw class="h-4 w-4" /> {{ t('beginner.s2Recheck') }}
           </button>
           <a href="/ip-check" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-[48px] w-full items-center justify-center gap-2 text-center leading-snug rounded-2xl border px-5 py-3 text-[15px] font-bold transition hover:bg-[color:var(--surface-2)] sm:w-auto">
@@ -313,19 +297,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  Check, CheckCircle2, ChevronLeft, ChevronRight, Compass, ExternalLink, Globe,
-  Home, Info, Loader2, MessageSquareText, Newspaper, PartyPopper, RefreshCw, RotateCcw,
+  Check, ChevronLeft, ChevronRight, ExternalLink, Globe,
+  Home, Info, MessageSquareText, Newspaper, PartyPopper, RefreshCw, RotateCcw,
   Sprout, TicketCheck,
 } from 'lucide-vue-next'
+import BeginnerIpCards from '../components/BeginnerIpCards.vue'
 import { useAppStore } from '../stores/app'
 import { getImageUrl } from '../utils/image'
 
 import { usePageSeo } from '../composables/usePageSeo'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 usePageSeo({ title: () => t('beginner.title'), description: () => t('beginner.subtitle'), canonicalPath: () => '/beginner' })
 const appStore = useAppStore()
 
@@ -406,37 +391,9 @@ const restart = () => {
   goTo(1)
 }
 
-// 第 2 步：复用站内 ip-check 接口（ya-proxy），只做通俗提示、不拦截
-interface IpInfo { ip: string; country: string }
-const ipInfo = ref<IpInfo | null>(null)
-const ipLoading = ref(false)
-// ChatGPT 常用可用地区（提示口径，不作承诺；不在名单只建议换美/日/新节点）
-const OK_REGIONS = new Set(['US', 'JP', 'SG', 'TW', 'KR', 'GB', 'DE', 'FR', 'CA', 'AU', 'NL', 'ES', 'IT', 'CH', 'SE', 'NO', 'DK', 'FI', 'IE', 'NZ', 'IN', 'BR', 'MX', 'PL', 'AT', 'BE', 'PT', 'CZ'])
-const regionOk = computed(() => !!ipInfo.value && OK_REGIONS.has(ipInfo.value.country.toUpperCase()))
-const regionName = computed(() => {
-  if (!ipInfo.value?.country) return '—'
-  try {
-    return new Intl.DisplayNames([locale.value], { type: 'region' }).of(ipInfo.value.country.toUpperCase()) || ipInfo.value.country
-  } catch {
-    return ipInfo.value.country
-  }
-})
-const checkIp = async () => {
-  ipLoading.value = true
-  try {
-    const res = await fetch('/ip-check/api/me', { cache: 'no-store' })
-    if (!res.ok) throw new Error(String(res.status))
-    const data = (await res.json()) as Partial<IpInfo>
-    ipInfo.value = data.ip ? { ip: String(data.ip), country: String(data.country || '') } : null
-  } catch {
-    ipInfo.value = null
-  } finally {
-    ipLoading.value = false
-  }
-}
+const ipCards = ref<InstanceType<typeof BeginnerIpCards> | null>(null)
 
-onMounted(() => { void checkIp() })
-watch(step, (n) => { if (n === 2) void checkIp() })
+watch(step, (n) => { if (n === 2) void ipCards.value?.check() })
 </script>
 
 <style scoped>
