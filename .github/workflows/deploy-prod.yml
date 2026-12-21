@@ -77,8 +77,8 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/nttvps.pem
-          chmod 600 ~/.ssh/nttvps.pem
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
@@ -88,8 +88,8 @@ jobs:
           SSH_PORT: ${{ secrets.NTTVPS_PORT }}
           SSH_USER: ${{ secrets.NTTVPS_USER }}
         run: |
-          SSH_OPTS="-i $HOME/.ssh/nttvps.pem -p $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
-          SCP_OPTS="-i $HOME/.ssh/nttvps.pem -P $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
+          SSH_OPTS="-i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
+          SCP_OPTS="-i $HOME/.ssh/deploy_key -P $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
 
           scp $SCP_OPTS dujiao-next-prod.tar.gz "$SSH_USER@$SSH_HOST:/tmp/dujiao-next-prod.tar.gz"
 
@@ -98,16 +98,17 @@ jobs:
           cd /opt/dujiao-next
 
           tar -xzf /tmp/dujiao-next-prod.tar.gz -C /tmp
-          cp -a /opt/dujiao-next/dujiao-next /opt/dujiao-next/dujiao-next.bak
-          systemctl stop dujiao-next
-          mv /tmp/dujiao-next /opt/dujiao-next/dujiao-next
-          chmod 755 /opt/dujiao-next/dujiao-next
+          sudo -n cp -a /opt/dujiao-next/dujiao-next /opt/dujiao-next/dujiao-next.bak
+          sudo -n systemctl stop dujiao-next
+          sudo -n mv /tmp/dujiao-next /opt/dujiao-next/dujiao-next
+          sudo -n chown root:root /opt/dujiao-next/dujiao-next
+          sudo -n chmod 755 /opt/dujiao-next/dujiao-next
           rm -f /tmp/dujiao-next-prod.tar.gz
-          systemctl start dujiao-next
+          sudo -n systemctl start dujiao-next
 
           healthy=0
           for _ in $(seq 1 15); do
-            if systemctl is-active --quiet dujiao-next && curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then
+            if sudo -n systemctl is-active --quiet dujiao-next && curl -fsS http://127.0.0.1:8083/health >/dev/null 2>&1; then
               healthy=1
               break
             fi
@@ -116,10 +117,10 @@ jobs:
 
           if [ "$healthy" -ne 1 ]; then
             echo "::error::Health check failed after deploy; rolling back to previous binary."
-            journalctl -u dujiao-next -n 30 --no-pager
-            systemctl stop dujiao-next
-            mv -f /opt/dujiao-next/dujiao-next.bak /opt/dujiao-next/dujiao-next
-            systemctl start dujiao-next
+            sudo -n journalctl -u dujiao-next -n 30 --no-pager
+            sudo -n systemctl stop dujiao-next
+            sudo -n mv -f /opt/dujiao-next/dujiao-next.bak /opt/dujiao-next/dujiao-next
+            sudo -n systemctl start dujiao-next
             exit 1
           fi
 
