@@ -51,6 +51,7 @@ type CommissionListFilter struct {
 	OrderNo            string
 	Status             string
 	Keyword            string
+	ProfileType        string
 	CreatedFrom        *time.Time
 	CreatedTo          *time.Time
 }
@@ -61,6 +62,7 @@ type WithdrawListFilter struct {
 	AffiliateProfileID uint
 	Status             string
 	Keyword            string
+	ProfileType        string
 	CreatedFrom        *time.Time
 	CreatedTo          *time.Time
 }

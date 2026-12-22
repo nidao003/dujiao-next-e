@@ -170,6 +170,23 @@ func (s *Service) ListAdminUsers(filter AdminProfileListFilter) ([]AdminUserItem
 	if err != nil {
 		return nil, 0, err
 	}
+	// 大代理行补链接/注册/销售/分成汇总（口径同 ListAdminAgents），普通推广员保持 0。
+	agentIDs := make([]uint, 0, len(rows))
+	for _, row := range rows {
+		if row.ProfileType == constants.AffiliateProfileTypeAgent {
+			agentIDs = append(agentIDs, row.ID)
+		}
+	}
+	registerCounts := map[uint]int64{}
+	if len(agentIDs) > 0 {
+		invites, err := s.repo.ListInvitesByInviterProfileIDs(agentIDs)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, inv := range invites {
+			registerCounts[inv.InviterProfileID]++
+		}
+	}
 	result := make([]AdminUserItem, 0, len(rows))
 	for _, row := range rows {
 		agg := statsMap[row.ID]
@@ -181,10 +198,22 @@ func (s *Service) ListAdminUsers(filter AdminProfileListFilter) ([]AdminUserItem
 			AvailableCommission: money.FromDecimal(agg.AvailableCommission.Round(2)),
 			WithdrawnCommission: money.FromDecimal(agg.WithdrawnCommission.Round(2)),
 		}
-		result = append(result, AdminUserItem{
-			Profile: row,
-			Stats:   stats,
-		})
+		item := AdminUserItem{Profile: row, Stats: stats}
+		if row.ProfileType == constants.AffiliateProfileTypeAgent {
+			agentAgg, err := s.repo.SumAgentAggregate(row.ID, nil, nil)
+			if err != nil {
+				return nil, 0, err
+			}
+			linkCount, err := s.repo.CountLinksByProfile(row.ID)
+			if err != nil {
+				return nil, 0, err
+			}
+			item.LinkCount = linkCount
+			item.RegisterCount = registerCounts[row.ID]
+			item.SaleAmount = money.FromDecimal(agentAgg.SaleAmount)
+			item.ShareAmount = money.FromDecimal(agentAgg.ShareAmount)
+		}
+		result = append(result, item)
 	}
 	return result, total, nil
 }
@@ -201,6 +230,7 @@ func (s *Service) ListAdminCommissions(filter AdminCommissionListFilter) ([]affi
 		OrderNo:            strings.TrimSpace(filter.OrderNo),
 		Status:             strings.TrimSpace(filter.Status),
 		Keyword:            strings.TrimSpace(filter.Keyword),
+		ProfileType:        strings.TrimSpace(filter.ProfileType),
 	})
 }
 
@@ -215,6 +245,7 @@ func (s *Service) ListAdminWithdraws(filter AdminWithdrawListFilter) ([]affiliat
 		AffiliateProfileID: filter.AffiliateProfileID,
 		Status:             strings.TrimSpace(filter.Status),
 		Keyword:            strings.TrimSpace(filter.Keyword),
+		ProfileType:        strings.TrimSpace(filter.ProfileType),
 	})
 }
 

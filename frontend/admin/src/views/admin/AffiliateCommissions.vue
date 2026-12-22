@@ -9,8 +9,11 @@ import {
   AFFILIATE_COMMISSION_STATUS_PENDING_CONFIRM,
   AFFILIATE_COMMISSION_STATUS_REJECTED,
   AFFILIATE_COMMISSION_STATUS_WITHDRAWN,
+  AFFILIATE_PROFILE_TYPE_AGENT,
+  AFFILIATE_PROFILE_TYPE_STANDARD,
 } from '@/constants/affiliate'
 import IdCell from '@/components/IdCell.vue'
+import AffiliateTypeBadge from '@/components/AffiliateTypeBadge.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -38,6 +41,7 @@ const filters = reactive({
   orderNo: '',
   affiliateProfileId: '',
   status: '__all__',
+  profileType: '__all__',
 })
 
 const normalizeFilterValue = (value: string) => (value === '__all__' ? '' : value)
@@ -54,6 +58,7 @@ const fetchRows = async (page = 1, options: ListFetchOptions = {}) => {
       order_no: filters.orderNo || undefined,
       affiliate_profile_id: filters.affiliateProfileId || undefined,
       status: normalizeFilterValue(filters.status) || undefined,
+      profile_type: normalizeFilterValue(filters.profileType) || undefined,
     })
     rows.value = response.data.data || []
     pagination.value = response.data.pagination || pagination.value
@@ -139,17 +144,30 @@ onMounted(() => {
             </SelectContent>
           </Select>
         </div>
+        <div class="w-full md:w-44">
+          <Select v-model="filters.profileType" @update:modelValue="handleSearch">
+            <SelectTrigger class="h-9 w-full">
+              <SelectValue :placeholder="t('admin.affiliatesAgents.typeAll')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{{ t('admin.affiliatesAgents.typeAll') }}</SelectItem>
+              <SelectItem :value="AFFILIATE_PROFILE_TYPE_STANDARD">{{ t('admin.affiliatesAgents.typeStandard') }}</SelectItem>
+              <SelectItem :value="AFFILIATE_PROFILE_TYPE_AGENT">{{ t('admin.affiliatesAgents.typeAgent') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div class="flex-1"></div>
         <Button size="sm" variant="outline" :disabled="refreshing" @click="refreshCurrentPage">{{ t('admin.common.refresh') }}</Button>
       </div>
     </div>
 
     <div class="rounded-xl border border-border bg-card overflow-x-auto">
-      <Table class="min-w-[1000px]">
+      <Table class="min-w-[1120px]">
         <TableHeader class="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
           <TableRow>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesCommissions.table.id') }}</TableHead>
             <TableHead class="min-w-[160px] px-6 py-3">{{ t('admin.affiliatesCommissions.table.user') }}</TableHead>
+            <TableHead class="min-w-[120px] px-6 py-3">{{ t('admin.affiliatesUsers.table.type') }}</TableHead>
             <TableHead class="min-w-[160px] px-6 py-3">{{ t('admin.affiliatesCommissions.table.orderNo') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesCommissions.table.baseAmount') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesCommissions.table.rate') }}</TableHead>
@@ -162,12 +180,12 @@ onMounted(() => {
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="10" class="p-0">
-              <TableSkeleton :columns="10" :rows="5" />
+            <TableCell :colspan="11" class="p-0">
+              <TableSkeleton :columns="11" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="rows.length === 0">
-            <TableCell colspan="10" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesCommissions.empty') }}</TableCell>
+            <TableCell colspan="11" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesCommissions.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="item in rows" :key="item.id" class="hover:bg-muted/30">
             <TableCell class="px-6 py-4">
@@ -191,6 +209,9 @@ onMounted(() => {
                 <span v-else class="font-mono text-foreground">-</span>
                 <span class="ml-1 font-mono text-muted-foreground">/ {{ item?.affiliate_profile?.code || '-' }}</span>
               </div>
+            </TableCell>
+            <TableCell class="min-w-[120px] px-6 py-4">
+              <AffiliateTypeBadge :profile-type="item?.affiliate_profile?.profile_type" :profit-share-percent="item?.affiliate_profile?.profit_share_percent" />
             </TableCell>
             <TableCell class="min-w-[160px] px-6 py-4 font-mono text-xs text-foreground break-all">
               {{ item?.order?.order_no || '-' }}

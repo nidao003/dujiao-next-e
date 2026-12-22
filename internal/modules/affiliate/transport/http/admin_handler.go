@@ -104,6 +104,7 @@ func (h *AdminHandler) ListAffiliateCommissions(c *gin.Context) {
 		OrderNo:            strings.TrimSpace(c.Query("order_no")),
 		Status:             strings.TrimSpace(c.Query("status")),
 		Keyword:            strings.TrimSpace(c.Query("keyword")),
+		ProfileType:        strings.TrimSpace(c.Query("profile_type")),
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
@@ -123,6 +124,7 @@ func (h *AdminHandler) ListAffiliateWithdraws(c *gin.Context) {
 		AffiliateProfileID: profileID,
 		Status:             strings.TrimSpace(c.Query("status")),
 		Keyword:            strings.TrimSpace(c.Query("keyword")),
+		ProfileType:        strings.TrimSpace(c.Query("profile_type")),
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)

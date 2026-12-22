@@ -267,10 +267,17 @@ func (r *Store) ListCommissions(filter affiliatecontract.CommissionListFilter) (
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_commissions.status = ?", status)
 	}
-	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
+	keyword := strings.TrimSpace(filter.Keyword)
+	profileType := strings.TrimSpace(filter.ProfileType)
+	if keyword != "" || profileType != "" {
+		query = query.Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_commissions.affiliate_profile_id")
+	}
+	if profileType != "" {
+		query = query.Where("ap.profile_type = ?", profileType)
+	}
+	if keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.
-			Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_commissions.affiliate_profile_id").
 			Joins("LEFT JOIN users u ON u.id = ap.user_id").
 			Where("(u.email LIKE ? OR u.display_name LIKE ? OR ap.affiliate_code LIKE ?)", like, like, like)
 	}
@@ -493,10 +500,17 @@ func (r *Store) ListWithdraws(filter affiliatecontract.WithdrawListFilter) ([]af
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_withdraw_requests.status = ?", status)
 	}
-	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
+	keyword := strings.TrimSpace(filter.Keyword)
+	profileType := strings.TrimSpace(filter.ProfileType)
+	if keyword != "" || profileType != "" {
+		query = query.Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_withdraw_requests.affiliate_profile_id")
+	}
+	if profileType != "" {
+		query = query.Where("ap.profile_type = ?", profileType)
+	}
+	if keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.
-			Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_withdraw_requests.affiliate_profile_id").
 			Joins("LEFT JOIN users u ON u.id = ap.user_id").
 			Where("(u.email LIKE ? OR u.display_name LIKE ? OR ap.affiliate_code LIKE ? OR affiliate_withdraw_requests.account LIKE ?)",
 				like, like, like, like)

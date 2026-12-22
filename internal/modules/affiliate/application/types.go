@@ -69,6 +69,11 @@ type Stats struct {
 type AdminUserItem struct {
 	Profile affiliatedomain.Profile `json:"profile"`
 	Stats   Stats                   `json:"stats"`
+	// 以下为大代理汇总（普通推广员为 0），与 ListAdminAgents 口径一致。
+	LinkCount     int64        `json:"link_count"`
+	RegisterCount int64        `json:"register_count"`
+	SaleAmount    money.Amount `json:"sale_amount"`
+	ShareAmount   money.Amount `json:"share_amount"`
 }
 
 // AdminAgentItem 后台大代理管理列表项：代理档案 + 链接/点击/注册/订单/金额/转化/分成汇总。
@@ -120,6 +125,7 @@ type AdminCommissionListFilter struct {
 	OrderNo            string
 	Status             string
 	Keyword            string
+	ProfileType        string
 }
 
 // AdminWithdrawListFilter 后台提现列表过滤。
@@ -129,6 +135,7 @@ type AdminWithdrawListFilter struct {
 	AffiliateProfileID uint
 	Status             string
 	Keyword            string
+	ProfileType        string
 }
 
 // AgentDashboard 大代理总览。

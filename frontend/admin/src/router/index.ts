@@ -220,12 +220,6 @@ const routes = [
         meta: { permission: 'GET:/admin/affiliates/users' },
       },
       {
-        path: 'affiliates/agents',
-        name: 'affiliates-agents',
-        component: () => import('@/views/admin/AffiliateAgents.vue'),
-        meta: { permission: 'GET:/admin/affiliates/agents' },
-      },
-      {
         path: 'affiliates/commissions',
         name: 'affiliates-commissions',
         component: () => import('@/views/admin/AffiliateCommissions.vue'),

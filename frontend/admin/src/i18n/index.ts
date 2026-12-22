@@ -768,7 +768,6 @@ const messages = {
         inviteCodes: '邀请码',
         affiliatesSettings: '返利设置',
         affiliatesUsers: '返利用户',
-        affiliatesAgents: '大代理管理',
         affiliatesCommissions: '佣金记录',
         affiliatesWithdraws: '提现审核',
         resellerOperations: '分销概览',
@@ -3686,6 +3685,7 @@ const messages = {
         agent: '大代理', links: '链接数', clicks: '点击访问', registers: '注册数', orders: '下单数',
         saleAmount: '销售金额', conversion: '转化率', sharePercent: '分成比例', shareAmount: '分成金额',
         pending: '待确认', available: '可提现', withdrawn: '已提现', status: '状态', createdAt: '开通时间',
+        overviewTitle: '大代理汇总', agentCount: '大代理数', typeAll: '全部类型', typeStandard: '普通分销', typeAgent: '大代理',
       },
       affiliatesUsers: {
         title: '返利用户',
@@ -8472,6 +8472,7 @@ const messages = {
         agent: '大代理', links: '連結數', clicks: '點擊訪問', registers: '註冊數', orders: '下單數',
         saleAmount: '銷售金額', conversion: '轉化率', sharePercent: '分成比例', shareAmount: '分成金額',
         pending: '待確認', available: '可提現', withdrawn: '已提現', status: '狀態', createdAt: '開通時間',
+        overviewTitle: '大代理彙總', agentCount: '大代理數', typeAll: '全部類型', typeStandard: '普通分銷', typeAgent: '大代理',
       },
       affiliatesUsers: {
         title: '返利用戶',
@@ -10340,7 +10341,6 @@ const messages = {
         inviteCodes: 'Invite Codes',
         affiliatesSettings: 'Affiliate Settings',
         affiliatesUsers: 'Affiliate Users',
-        affiliatesAgents: 'Agents',
         affiliatesCommissions: 'Commission Records',
         affiliatesWithdraws: 'Withdraw Reviews',
         resellerOperations: 'Reseller Overview',
@@ -13258,6 +13258,7 @@ const messages = {
         agent: 'Agent', links: 'Links', clicks: 'Clicks', registers: 'Registrations', orders: 'Orders',
         saleAmount: 'Sales', conversion: 'Conversion', sharePercent: 'Share %', shareAmount: 'Share Amount',
         pending: 'Pending', available: 'Available', withdrawn: 'Withdrawn', status: 'Status', createdAt: 'Created',
+        overviewTitle: 'Agent Summary', agentCount: 'Agents', typeAll: 'All Types', typeStandard: 'Standard', typeAgent: 'Agent',
       },
       affiliatesUsers: {
         title: 'Affiliate Users',
