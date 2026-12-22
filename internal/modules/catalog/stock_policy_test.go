@@ -59,22 +59,37 @@ func TestStorefrontDisplayModesAndRanges(t *testing.T) {
 }
 
 func TestCappedDisplayScarcityTiers(t *testing.T) {
-	// 主推 Plus 封顶个位数，真实大库存不外露
+	// 主推 Plus 封顶个位数，真实大库存不外露；展示数按 slug 伪随机落在 3-6 且稳定
 	plus := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 2150, "chatgpt-plus-ph-cdk")
 	if plus.Display != constants.ProductStockDisplayCapped || !plus.QuantityHidden {
 		t.Fatalf("capped display mismatch: %#v", plus)
 	}
-	if plus.DisplayCount == nil || *plus.DisplayCount != 6 {
-		t.Fatalf("plus capped count want 6 got %#v", plus.DisplayCount)
+	if plus.DisplayCount == nil || *plus.DisplayCount < 3 || *plus.DisplayCount > 6 {
+		t.Fatalf("plus capped count want 3-6 got %#v", plus.DisplayCount)
+	}
+	again := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 2150, "chatgpt-plus-ph-cdk")
+	if again.DisplayCount == nil || *again.DisplayCount != *plus.DisplayCount {
+		t.Fatalf("capped count must be stable per slug: %#v vs %#v", plus.DisplayCount, again.DisplayCount)
 	}
 	if plus.Status != constants.ProductStockStatusInStock {
 		t.Fatalf("plus status want in_stock got %q", plus.Status)
 	}
 
-	// 接码档位十几件
+	// 接码档位 9-15，不同 slug 展示数应有差异（避免全站整齐划一）
 	sms := StorefrontStockPolicy().DisplayForSlug(constants.ProductStockDisplayCapped, "", 50, "sms-openai-us")
-	if sms.DisplayCount == nil || *sms.DisplayCount != 15 {
-		t.Fatalf("sms capped count want 15 got %#v", sms.DisplayCount)
+	if sms.DisplayCount == nil || *sms.DisplayCount < 9 || *sms.DisplayCount > 15 {
+		t.Fatalf("sms capped count want 9-15 got %#v", sms.DisplayCount)
+	}
+	seen := map[int]bool{}
+	for _, slug := range []string{"apple-id-us-aged-account", "apple-id-hk-aged-account", "apple-id-tw-aged-account", "apple-id-jp-aged-account", "apple-id-uk-aged-account", "gmail-aged-2020-2023-2fa", "telegram-us-aged-3y-2fa", "claude-pro-official-cdk"} {
+		count := ScarcityDisplayCount(slug)
+		if count < 6 || count > 12 {
+			t.Fatalf("default capped count for %s want 6-12 got %d", slug, count)
+		}
+		seen[count] = true
+	}
+	if len(seen) < 3 {
+		t.Fatalf("capped counts too uniform across slugs: %v", seen)
 	}
 
 	// 真实库存低于封顶时按真实数，并保留低库存状态
