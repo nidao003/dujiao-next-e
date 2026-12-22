@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"hash/fnv"
 	"strings"
 
 	"github.com/dujiao-next/internal/constants"
@@ -93,6 +94,25 @@ func ScarcityDisplayCap(slug string) int {
 	}
 }
 
+// ScarcityDisplayCount 返回 capped 模式下按 slug 确定性伪随机的展示数。
+// 同一商品每次刷新数字稳定，不同商品落在封顶区间内不同位置，避免全站整齐划一
+// 的 12/15 件显得虚假。区间下限为 max(3, cap-6)：Plus 3-6、九件档 3-9、
+// 常规 6-12、接码 9-15。slug 为空时回退封顶数（旧调用兼容）。
+func ScarcityDisplayCount(slug string) int {
+	capCount := ScarcityDisplayCap(slug)
+	slug = strings.TrimSpace(slug)
+	if slug == "" {
+		return capCount
+	}
+	low := capCount - 6
+	if low < 3 {
+		low = 3
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(slug))
+	return low + int(h.Sum32()%uint32(capCount-low+1))
+}
+
 // Display 根据展示模式、库存状态和真实数量构建展示元数据。
 func (policy StockPolicy) Display(mode, status string, quantity int64) StockDisplay {
 	return policy.DisplayForSlug(mode, status, quantity, "")
@@ -126,8 +146,8 @@ func (policy StockPolicy) DisplayForSlug(mode, status string, quantity int64, sl
 			if count < 0 {
 				count = 0
 			}
-			if cap := ScarcityDisplayCap(slug); count > cap {
-				count = cap
+			if display := ScarcityDisplayCount(slug); count > display {
+				count = display
 			}
 			view.DisplayCount = &count
 		}
