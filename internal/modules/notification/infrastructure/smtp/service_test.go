@@ -222,8 +222,8 @@ func TestNormalizeEmailSendError(t *testing.T) {
 
 func TestSendTextEmailSkipTelegramPlaceholder(t *testing.T) {
 	service := &Service{}
-	if err := service.sendTextEmail("telegram_6059928735@login.local", "subject", "body"); err != nil {
-		t.Fatalf("sendTextEmail() should skip telegram placeholder email, got %v", err)
+	if err := service.sendHTMLEmail("telegram_6059928735@login.local", "subject", "body", "<p>body</p>"); err != nil {
+		t.Fatalf("sendHTMLEmail() should skip telegram placeholder email, got %v", err)
 	}
 }
 
@@ -279,7 +279,7 @@ func TestBuildEmailMessageSupportsPerMessageFromNameAndReplyTo(t *testing.T) {
 	if parsedFrom.Name != "白标商店" {
 		t.Fatalf("from display name was encoded incorrectly: %q", parsedFrom.Name)
 	}
-	message := buildEmailMessage(from, "buyer@example.com", "subject", "body", "support@shop.example.test")
+	message := buildEmailMessage(from, "buyer@example.com", "subject", "body", "<p>body</p>", "support@shop.example.test")
 
 	if !strings.Contains(message, "From: ") || !strings.Contains(message, "<mailer@service.example>") {
 		t.Fatalf("message should retain the authenticated shared sender address: %s", message)
@@ -539,5 +539,39 @@ func TestIsSMTPAlreadyClosedError(t *testing.T) {
 				t.Fatalf("isSMTPAlreadyClosedError() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestBuildHTMLEmailBrandThemesAndHighlight(t *testing.T) {
+	duck := buildHTMLEmail("充鸭鸭 - 注册验证码", "您的验证码是：123456\n\n该验证码用于 注册，请勿泄露。\n\n站点：充鸭鸭\n网址：https://cyy.app",
+		mailbrand.Brand{SiteName: "充鸭鸭", SiteURL: "https://cyy.app"}, "123456")
+	for _, want := range []string{"🦆", "充鸭鸭", "cyy.app", "#2563eb", "letter-spacing:12px", "123456", "请勿泄露"} {
+		if !strings.Contains(duck, want) {
+			t.Fatalf("duck html missing %q", want)
+		}
+	}
+	cat := buildHTMLEmail("订单状态更新：已交付", "订单号：DJ-1\n状态：已交付\n金额：136.00 CNY\n\n交付内容：\nCODE-A\nCODE-B\n\n感谢您的购买。",
+		mailbrand.Brand{SiteName: "订订猫", SiteURL: "https://sub.tyforge.com"}, "")
+	for _, want := range []string{"🐱", "订订猫", "#059669", "DJ-1", "CODE-A"} {
+		if !strings.Contains(cat, want) {
+			t.Fatalf("cat html missing %q", want)
+		}
+	}
+	if strings.Contains(cat, "#2563eb") {
+		t.Fatalf("cat html should not use duck blue")
+	}
+	// 正文中的 HTML 必须转义，不能注入
+	evil := buildHTMLEmail("t", "<script>alert(1)</script>", mailbrand.Brand{SiteName: "充鸭鸭"}, "")
+	if strings.Contains(evil, "<script>") {
+		t.Fatalf("html body not escaped")
+	}
+}
+
+func TestBuildEmailMessageMultipartAlternative(t *testing.T) {
+	msg := buildEmailMessage("a@example.com", "b@example.com", "s", "plain body", "<p>html body</p>")
+	for _, want := range []string{"multipart/alternative", "text/plain", "text/html"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("message missing %q", want)
+		}
 	}
 }
