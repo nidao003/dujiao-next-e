@@ -155,6 +155,7 @@ type Store interface {
 	UpdateCommission(commission *domain.Commission) error
 	ListCommissions(filter CommissionListFilter) ([]domain.Commission, int64, error)
 	ListCommissionsByOrder(orderID uint, statuses []string) ([]domain.Commission, error)
+	ListCommissionsByOrderIDs(orderIDs []uint) ([]domain.Commission, error)
 	ListCommissionsByOrderForUpdate(orderID uint, statuses []string) ([]domain.Commission, error)
 	ListCommissionsByWithdrawIDForUpdate(withdrawID uint) ([]domain.Commission, error)
 	MarkPendingCommissionsAvailable(before, now time.Time) (int64, error)

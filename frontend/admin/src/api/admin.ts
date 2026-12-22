@@ -496,6 +496,8 @@ export const adminAPI = {
     api.patch(`/admin/affiliates/users/${id}/status`, data),
   batchUpdateAffiliateUserStatus: (data: { profile_ids: number[]; status: string }) =>
     api.patch('/admin/affiliates/users/batch-status', data),
+  getAffiliateAgents: (params?: Record<string, unknown>) => api.get('/admin/affiliates/agents', { params }),
+  getAffiliateOrderChannels: (orderIds: number[]) => api.get('/admin/affiliates/order-channels', { params: { order_ids: orderIds.join(',') } }),
   getAffiliateCommissions: (params?: Record<string, unknown>) => api.get('/admin/affiliates/commissions', { params }),
   getAffiliateWithdraws: (params?: Record<string, unknown>) => api.get('/admin/affiliates/withdraws', { params }),
   rejectAffiliateWithdraw: (id: number, data: { reason?: string }) => api.post(`/admin/affiliates/withdraws/${id}/reject`, data),

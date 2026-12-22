@@ -310,6 +310,21 @@ func (r *Store) ListCommissionsByOrder(orderID uint, statuses []string) ([]affil
 	return rows, nil
 }
 
+// ListCommissionsByOrderIDs 批量按订单查询佣金（后台订单渠道列），含推广档案与用户。
+func (r *Store) ListCommissionsByOrderIDs(orderIDs []uint) ([]affiliatedomain.Commission, error) {
+	if len(orderIDs) == 0 {
+		return []affiliatedomain.Commission{}, nil
+	}
+	var rows []affiliatedomain.Commission
+	err := r.db.Preload("AffiliateProfile.User").
+		Where("order_id IN ? AND deleted_at IS NULL", orderIDs).
+		Order("id asc").Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // ListCommissionsByOrderForUpdate 按订单查询佣金并加锁
 func (r *Store) ListCommissionsByOrderForUpdate(orderID uint, statuses []string) ([]affiliatedomain.Commission, error) {
 	if orderID == 0 {

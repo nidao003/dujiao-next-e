@@ -31,6 +31,8 @@ func RegisterAdminRoutes(admin gin.IRoutes, handler *AdminHandler) {
 	admin.GET("/affiliates/users", handler.ListAffiliateUsers)
 	admin.PATCH("/affiliates/users/:id/status", handler.UpdateAffiliateUserStatus)
 	admin.PATCH("/affiliates/users/batch-status", handler.BatchUpdateAffiliateUserStatus)
+	admin.GET("/affiliates/agents", handler.ListAdminAgents)
+	admin.GET("/affiliates/order-channels", handler.ListAdminOrderChannels)
 	admin.POST("/affiliates/agents", handler.OpenAgent)
 	admin.PATCH("/affiliates/agents/:id", handler.UpdateAgent)
 }

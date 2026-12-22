@@ -708,3 +708,119 @@ func (s *Service) GetAgentSubAgents(userID uint, linkID *uint) (AgentSubAgents, 
 	})
 	return result, nil
 }
+
+// ListAdminAgents 后台大代理管理：每个大代理的链接数/点击/注册/下单/金额/转化率/分成汇总。
+func (s *Service) ListAdminAgents(filter AdminProfileListFilter) ([]AdminAgentItem, int64, error) {
+	if s.repo == nil {
+		return []AdminAgentItem{}, 0, nil
+	}
+	rows, total, err := s.repo.ListProfiles(affiliatecontract.ProfileListFilter{
+		Page: filter.Page, PageSize: filter.PageSize, Status: strings.TrimSpace(filter.Status),
+		Code: strings.TrimSpace(filter.Code), Keyword: strings.TrimSpace(filter.Keyword),
+		ProfileType: "agent",
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	profileIDs := make([]uint, 0, len(rows))
+	for _, row := range rows {
+		profileIDs = append(profileIDs, row.ID)
+	}
+	statsMap, err := s.repo.GetProfileStatsBatch(profileIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	invites, err := s.repo.ListInvitesByInviterProfileIDs(profileIDs)
+	if err != nil {
+		return nil, 0, err
+	}
+	registerCounts := map[uint]int64{}
+	for _, inv := range invites {
+		registerCounts[inv.InviterProfileID]++
+	}
+	result := make([]AdminAgentItem, 0, len(rows))
+	for _, row := range rows {
+		agg, err := s.repo.SumAgentAggregate(row.ID, nil, nil)
+		if err != nil {
+			return nil, 0, err
+		}
+		linkCount, err := s.repo.CountLinksByProfile(row.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		st := statsMap[row.ID]
+		result = append(result, AdminAgentItem{
+			Profile: row, LinkCount: linkCount, ClickCount: st.ClickCount,
+			RegisterCount: registerCounts[row.ID], OrderCount: agg.OrderCount,
+			SaleAmount: money.FromDecimal(agg.SaleAmount), ProfitAmount: money.FromDecimal(agg.ProfitAmount),
+			ShareAmount:         money.FromDecimal(agg.ShareAmount),
+			ConversionRate:      calcAffiliateConversion(agg.OrderCount, st.ClickCount),
+			PendingCommission:   money.FromDecimal(st.PendingCommission.Round(2)),
+			AvailableCommission: money.FromDecimal(st.AvailableCommission.Round(2)),
+			WithdrawnCommission: money.FromDecimal(st.WithdrawnCommission.Round(2)),
+		})
+	}
+	return result, total, nil
+}
+
+// ListAdminOrderChannels 后台订单渠道：按订单批量返回归因大代理/推广员、一级直推或二级子代理。
+func (s *Service) ListAdminOrderChannels(orderIDs []uint) ([]OrderChannelItem, error) {
+	if s.repo == nil || len(orderIDs) == 0 {
+		return []OrderChannelItem{}, nil
+	}
+	if len(orderIDs) > 200 {
+		orderIDs = orderIDs[:200]
+	}
+	rows, err := s.repo.ListCommissionsByOrderIDs(orderIDs)
+	if err != nil {
+		return nil, err
+	}
+	// 链接名/码批量解析
+	linkByID := map[uint]affiliatedomain.Link{}
+	seenProfiles := map[uint]bool{}
+	for _, row := range rows {
+		if row.AffiliateLinkID != nil && !seenProfiles[row.AffiliateProfileID] {
+			seenProfiles[row.AffiliateProfileID] = true
+			if links, err := s.repo.ListLinksByProfile(row.AffiliateProfileID); err == nil {
+				for _, l := range links {
+					linkByID[l.ID] = l
+				}
+			}
+		}
+	}
+	result := make([]OrderChannelItem, 0, len(rows))
+	for _, row := range rows {
+		if row.Status == constants.AffiliateCommissionStatusRejected {
+			continue
+		}
+		level := 1
+		if row.SourceType == constants.AffiliateCommissionSourceSub {
+			level = 2
+		}
+		name := row.AffiliateProfile.AgentRemark
+		if name == "" {
+			name = maskAccount(row.AffiliateProfile.User.Email, row.AffiliateProfile.User.DisplayName)
+		}
+		item := OrderChannelItem{
+			OrderID: row.OrderID, Level: level, AgentName: name,
+			AgentCode:    row.AffiliateProfile.AffiliateCode,
+			SharePercent: row.RatePercent, ShareAmount: row.CommissionAmount,
+			CommissionMode: row.CommissionMode,
+		}
+		if row.AffiliateLinkID != nil {
+			if l, ok := linkByID[*row.AffiliateLinkID]; ok {
+				item.LinkName, item.LinkCode = l.Name, l.Code
+			}
+		}
+		if item.LinkCode == "" && level == 1 {
+			item.LinkName, item.LinkCode = "默认链接", row.AffiliateProfile.AffiliateCode
+		}
+		if row.SourceProfileID != nil {
+			if src, err := s.repo.GetProfileByID(*row.SourceProfileID); err == nil && src != nil {
+				item.SourceName = maskAccount(src.User.Email, src.User.DisplayName)
+			}
+		}
+		result = append(result, item)
+	}
+	return result, nil
+}

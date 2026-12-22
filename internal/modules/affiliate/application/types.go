@@ -71,6 +71,36 @@ type AdminUserItem struct {
 	Stats   Stats                   `json:"stats"`
 }
 
+// AdminAgentItem 后台大代理管理列表项：代理档案 + 链接/点击/注册/订单/金额/转化/分成汇总。
+type AdminAgentItem struct {
+	Profile             affiliatedomain.Profile `json:"profile"`
+	LinkCount           int64                   `json:"link_count"`
+	ClickCount          int64                   `json:"click_count"`
+	RegisterCount       int64                   `json:"register_count"`
+	OrderCount          int64                   `json:"order_count"`
+	SaleAmount          money.Amount            `json:"sale_amount"`
+	ProfitAmount        money.Amount            `json:"profit_amount"`
+	ShareAmount         money.Amount            `json:"share_amount"`
+	ConversionRate      float64                 `json:"conversion_rate"`
+	PendingCommission   money.Amount            `json:"pending_commission"`
+	AvailableCommission money.Amount            `json:"available_commission"`
+	WithdrawnCommission money.Amount            `json:"withdrawn_commission"`
+}
+
+// OrderChannelItem 后台订单渠道：订单归属的大代理/推广员与一级直推、二级子代理来源。
+type OrderChannelItem struct {
+	OrderID        uint         `json:"order_id"`
+	Level          int          `json:"level"` // 1=一级直推 2=二级子代理
+	AgentName      string       `json:"agent_name"`
+	AgentCode      string       `json:"agent_code"`
+	LinkName       string       `json:"link_name,omitempty"`
+	LinkCode       string       `json:"link_code,omitempty"`
+	SourceName     string       `json:"source_name,omitempty"`
+	SharePercent   money.Amount `json:"share_percent"`
+	ShareAmount    money.Amount `json:"share_amount"`
+	CommissionMode string       `json:"commission_mode"`
+}
+
 // AdminProfileListFilter 后台推广用户列表过滤。
 type AdminProfileListFilter struct {
 	Page        int
