@@ -22,6 +22,10 @@ func IsStatusConsistent(localStatus, upstreamStatus string) bool {
 		return upstreamStatus == "paid" || upstreamStatus == "processing" || upstreamStatus == "accepted"
 	case constants.ProcurementStatusFailed, constants.ProcurementStatusRejected:
 		return upstreamStatus == "failed" || upstreamStatus == "rejected"
+	case constants.ProcurementStatusWaitingBalance:
+		// 等待上游钱包充值：上游侧或无单、或建单后因扣款失败自动取消
+		return upstreamStatus == "canceled" || upstreamStatus == "cancelled" ||
+			upstreamStatus == "failed" || upstreamStatus == "rejected" || upstreamStatus == "pending"
 	case "fulfilling":
 		return upstreamStatus == "fulfilling" || upstreamStatus == "processing" || upstreamStatus == "paid"
 	default:

@@ -20,7 +20,9 @@ func (s *Service) RetryManual(id uint) error {
 		return procurementcontract.ErrNotFound
 	}
 
-	if procOrder.Status != "failed" && procOrder.Status != "rejected" {
+	if procOrder.Status != constants.ProcurementStatusFailed &&
+		procOrder.Status != constants.ProcurementStatusRejected &&
+		procOrder.Status != constants.ProcurementStatusWaitingBalance {
 		return procurementcontract.ErrStatusInvalid
 	}
 
@@ -60,8 +62,9 @@ func (s *Service) CancelManual(id uint) error {
 	}
 
 	switch procOrder.Status {
-	case constants.ProcurementStatusPending, constants.ProcurementStatusFailed, constants.ProcurementStatusRejected:
-		// 尚未在上游成单，可直接本地取消
+	case constants.ProcurementStatusPending, constants.ProcurementStatusFailed,
+		constants.ProcurementStatusRejected, constants.ProcurementStatusWaitingBalance:
+		// 尚未在上游成单（waiting_balance 记录的上游单为已取消单），可直接本地取消
 	case constants.ProcurementStatusAccepted:
 		// 上游已成单（通常已从上游钱包扣款）：必须上游取消成功才能标记取消，
 		// 否则上游照常发货而本地已是终态，回调被丢弃、本地订单永久卡在 fulfilling。

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 )
 
@@ -104,8 +105,6 @@ func TestBuildUpstreamRefundRecords_SortsByCreatedAtAscAndRenumbersID(t *testing
 
 func TestIsRetryableErrorCode(t *testing.T) {
 	nonRetryable := []string{
-		"insufficient_balance",
-		"payment_failed",
 		"product_unavailable",
 		"sku_unavailable",
 		"invalid_request",
@@ -120,7 +119,10 @@ func TestIsRetryableErrorCode(t *testing.T) {
 		}
 	}
 
+	// 余额不足两码走 waiting_balance 等待充值自动重试，不再是不可重试终态
 	retryable := []string{
+		"insufficient_balance",
+		"payment_failed",
 		"server_error",
 		"timeout",
 		"network_error",
@@ -157,5 +159,63 @@ func TestIsUpstreamTransitionAllowed(t *testing.T) {
 		if got := isUpstreamTransitionAllowed(tc.current, tc.upstream); got != tc.want {
 			t.Errorf("(%s -> %s) = %v, want %v", tc.current, tc.upstream, got, tc.want)
 		}
+	}
+}
+
+// 空交付判定按真实协议字段：fulfillment.payload（string）+
+// fulfillment.delivery_data（object 可 null，自动交付品预期为 null）。
+func TestFulfillmentIsEmpty(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		f    *procurementcontract.Fulfillment
+		want bool
+	}{
+		{"nil fulfillment", nil, true},
+		{"payload empty, delivery_data nil", &procurementcontract.Fulfillment{}, true},
+		{"payload blank, delivery_data empty object", &procurementcontract.Fulfillment{
+			Payload: "  \n ", DeliveryData: jsonmap.JSON{},
+		}, true},
+		{"payload empty, delivery_data formally non-empty but all blank", &procurementcontract.Fulfillment{
+			DeliveryData: jsonmap.JSON{"note": "", "entries": []interface{}{
+				map[string]interface{}{"key": "", "value": nil},
+			}},
+		}, true},
+		{"payload non-empty, delivery_data nil (auto product shape)", &procurementcontract.Fulfillment{
+			Payload: "account-line",
+		}, false},
+		{"payload empty, delivery_data non-empty", &procurementcontract.Fulfillment{
+			DeliveryData: jsonmap.JSON{"note": "delivered"},
+		}, false},
+		{"payload empty, delivery_data nested value", &procurementcontract.Fulfillment{
+			DeliveryData: jsonmap.JSON{"entries": []interface{}{
+				map[string]interface{}{"key": "code", "value": "x"},
+			}},
+		}, false},
+		{"payload empty, delivery_data numeric zero is content", &procurementcontract.Fulfillment{
+			DeliveryData: jsonmap.JSON{"count": float64(0)},
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.f.IsEmpty(); got != tc.want {
+				t.Errorf("IsEmpty() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFulfillmentStoredPayload(t *testing.T) {
+	if got := (&procurementcontract.Fulfillment{Payload: "line"}).StoredPayload(); got != "line" {
+		t.Errorf("payload preferred, got %q", got)
+	}
+	// payload 空但 delivery_data 非空：序列化同步进采购单，避免单副本
+	got := (&procurementcontract.Fulfillment{
+		DeliveryData: jsonmap.JSON{"note": "delivered"},
+	}).StoredPayload()
+	if got != `{"note":"delivered"}` {
+		t.Errorf("delivery_data serialized, got %q", got)
+	}
+	var nilFulfillment *procurementcontract.Fulfillment
+	if got := nilFulfillment.StoredPayload(); got != "" {
+		t.Errorf("nil fulfillment stored payload = %q, want empty", got)
 	}
 }

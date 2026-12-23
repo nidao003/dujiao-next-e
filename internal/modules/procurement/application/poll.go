@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -63,7 +64,16 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 	mappedStatus := mapProcurementUpstreamStatus(detail.Status)
 	switch mappedStatus {
 	case "delivered":
-		return s.HandleUpstreamCallback(procOrder.ID, mappedStatus, detail.Fulfillment)
+		if err := s.HandleUpstreamCallback(procOrder.ID, mappedStatus, detail.Fulfillment); err != nil {
+			if errors.Is(err, procurementcontract.ErrEmptyDelivery) {
+				// 空交付被护栏拦下、采购单仍 accepted：显式重新入队继续重拉，
+				// 不能只把错误抛给 Worker 让轮询链断掉（短期轮询耗尽后由
+				// 每 30 分钟巡检接管）。
+				return s.requeuePoll(procOrder)
+			}
+			return err
+		}
+		return nil
 	case "canceled":
 		return s.HandleUpstreamCallback(procOrder.ID, mappedStatus, nil)
 	case "refunded", "partially_refunded":
@@ -150,7 +160,7 @@ func (s *Service) requeueStalledSubmissions() {
 	}
 	cutoff := time.Now().Add(-stalledSubmissionGrace)
 	const pageSize = 200
-	for _, status := range []string{constants.ProcurementStatusPending, constants.ProcurementStatusFailed} {
+	for _, status := range []string{constants.ProcurementStatusPending, constants.ProcurementStatusFailed, constants.ProcurementStatusWaitingBalance} {
 		for page := 1; ; page++ {
 			orders, total, err := s.procRepo.List(procurementcontract.ListFilter{Status: status, Page: page, PageSize: pageSize})
 			if err != nil {
@@ -206,6 +216,14 @@ func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementd
 			fulfillment = nil
 		}
 		if cbErr := s.HandleUpstreamCallback(procOrder.ID, mappedStatus, fulfillment); cbErr != nil {
+			if errors.Is(cbErr, procurementcontract.ErrEmptyDelivery) {
+				// 空交付护栏已告警并保持 accepted，下一周期巡检继续重拉；
+				// 超 24 小时的升级告警也在护栏内发出。
+				logger.Warnw("procurement_sync_accepted_empty_delivery",
+					"procurement_order_id", procOrder.ID,
+				)
+				return
+			}
 			logger.Warnw("procurement_sync_accepted_apply_failed",
 				"procurement_order_id", procOrder.ID,
 				"upstream_status", mappedStatus,

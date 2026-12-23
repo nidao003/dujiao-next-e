@@ -122,15 +122,59 @@ func createTestProcurementOrder(t *testing.T, db *gorm.DB, connID, localOrderID 
 }
 
 func newTestProcurementService(db *gorm.DB, connections *siteconnectionapp.Service) *procurementapp.Service {
+	return newTestProcurementServiceWithStubs(db, connections, nil, nil)
+}
+
+type procurementTestFixture struct {
+	db      *gorm.DB
+	order   *orderdomain.Order
+	proc    *ProcurementOrder
+	connSvc *siteconnectionapp.Service
+}
+
+// stubProcurementQueue 记录入队的提交/轮询任务，供断言续跑与 requeue。
+type stubProcurementQueue struct {
+	submits []uint
+	polls   []uint
+}
+
+func (q *stubProcurementQueue) EnqueueSubmit(procurementOrderID uint, delay time.Duration) error {
+	q.submits = append(q.submits, procurementOrderID)
+	return nil
+}
+
+func (q *stubProcurementQueue) EnqueuePoll(procurementOrderID uint, delay time.Duration) error {
+	q.polls = append(q.polls, procurementOrderID)
+	return nil
+}
+
+// stubFailureNotifier 记录告警文案，供断言告警节流与文案口径。
+type stubFailureNotifier struct {
+	messages []string
+}
+
+func (n *stubFailureNotifier) NotifyFailure(order *procurementdomain.Order, message string) error {
+	n.messages = append(n.messages, message)
+	return nil
+}
+
+func newTestProcurementServiceWithStubs(db *gorm.DB, connections *siteconnectionapp.Service, queue *stubProcurementQueue, notifier *stubFailureNotifier) *procurementapp.Service {
 	orders := ordergormstore.New(db, "test-guest-credential-secret-with-32-bytes")
-	return procurementapp.NewService(procurementapp.Options{
+	options := procurementapp.Options{
 		Repository:      procurementgormstore.New(db),
 		Orders:          procurementorder.New(orders),
 		ProductMappings: procurementmapping.NewProducts(mappinggormstore.NewMappingStore(db)),
 		SKUMappings:     procurementmapping.NewSKUs(mappinggormstore.NewSKUMappingStore(db)),
 		Connections:     procurementupstream.New(connections),
 		OrderLifecycle:  procurementgormstore.NewLifecycle(db, nil, nil, config.EmailConfig{}),
-	})
+	}
+	if queue != nil {
+		options.Queue = queue
+	}
+	if notifier != nil {
+		options.Notifications = notifier
+	}
+	return procurementapp.NewService(options)
 }
 
 // 本包的巡检用例会向上游测试服务器发数百次请求，客户端节流会让整个包跑上几分钟。

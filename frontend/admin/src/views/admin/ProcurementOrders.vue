@@ -97,6 +97,7 @@ const statusOptions = [
   { value: 'accepted', key: 'procurement.status.accepted' },
   { value: 'rejected', key: 'procurement.status.rejected' },
   { value: 'failed', key: 'procurement.status.failed' },
+  { value: 'waiting_balance', key: 'procurement.status.waiting_balance' },
   { value: 'partially_refunded', key: 'procurement.status.partially_refunded' },
   { value: 'fulfilled', key: 'procurement.status.fulfilled' },
   { value: 'refunded', key: 'procurement.status.refunded' },
@@ -283,6 +284,7 @@ const statusBadgeClass = (status: string) => {
     case 'accepted': return 'text-sky-700 border-sky-200 bg-sky-50'
     case 'rejected': return 'text-red-700 border-red-200 bg-red-50'
     case 'failed': return 'text-red-700 border-red-200 bg-red-50'
+    case 'waiting_balance': return 'text-amber-700 border-amber-200 bg-amber-50'
     case 'partially_refunded': return 'text-orange-700 border-orange-200 bg-orange-50'
     case 'fulfilled': return 'text-emerald-700 border-emerald-200 bg-emerald-50'
     case 'completed': return 'text-emerald-700 border-emerald-200 bg-emerald-50'
@@ -294,7 +296,7 @@ const statusBadgeClass = (status: string) => {
 
 const statusIcon = (status: string) => {
   switch (status) {
-    case 'pending': return 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' // clock
+    case 'pending': case 'waiting_balance': return 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' // clock
     case 'accepted': return 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' // check circle
     case 'rejected': case 'failed': return 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' // exclamation
     case 'fulfilled': case 'completed': return 'M5 13l4 4L19 7' // check
@@ -410,8 +412,8 @@ const profitClass = (order: ProcurementOrderWithRelations) => {
   return parseFloat(p) >= 0 ? 'text-emerald-600' : 'text-red-600'
 }
 
-const canRetry = (status: string) => ['failed', 'rejected'].includes(status)
-const canCancel = (status: string) => ['pending', 'submitted', 'accepted', 'failed'].includes(status)
+const canRetry = (status: string) => ['failed', 'rejected', 'waiting_balance'].includes(status)
+const canCancel = (status: string) => ['pending', 'submitted', 'accepted', 'failed', 'waiting_balance'].includes(status)
 
 onMounted(() => {
   fetchConnections()

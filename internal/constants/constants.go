@@ -447,11 +447,13 @@ const (
 
 // 采购单状态常量
 const (
-	ProcurementStatusPending           = "pending"
-	ProcurementStatusSubmitted         = "submitted"
-	ProcurementStatusAccepted          = "accepted"
-	ProcurementStatusRejected          = "rejected"
-	ProcurementStatusFailed            = "failed"
+	ProcurementStatusPending   = "pending"
+	ProcurementStatusSubmitted = "submitted"
+	ProcurementStatusAccepted  = "accepted"
+	ProcurementStatusRejected  = "rejected"
+	ProcurementStatusFailed    = "failed"
+	// ProcurementStatusWaitingBalance 上游钱包余额不足：等待充值后自动重新提交，非终态
+	ProcurementStatusWaitingBalance    = "waiting_balance"
 	ProcurementStatusPartiallyRefunded = "partially_refunded"
 	ProcurementStatusFulfilled         = "fulfilled"
 	ProcurementStatusCompleted         = "completed"
