@@ -235,6 +235,7 @@ func TestBuildSeoSnippetProduct(t *testing.T) {
 		`property="og:type" content="product"`,
 		`"@type":"Product"`, `"price":"136.00"`, `"@type":"FAQPage"`,
 		`rel="canonical" href="https://sub.example.com/products/chatgpt-plus-ph-cdk"`,
+		`rel="icon" href="/favicon.ico"`, `rel="apple-touch-icon"`, `rel="manifest" href="/site.webmanifest"`,
 	} {
 		if !strings.Contains(head, want) {
 			t.Errorf("head missing %q\n%s", want, head)
@@ -260,7 +261,7 @@ func TestBuildSeoSnippetArticle(t *testing.T) {
 
 func TestBuildSeoSnippetPrivateNoindex(t *testing.T) {
 	head, body := buildSeoSnippet(seoTestCfg(), "/checkout", nil)
-	if !strings.Contains(head, "noindex") || body != "" {
+	if !strings.Contains(head, "noindex") || !strings.Contains(head, `rel="icon" href="/favicon.ico"`) || body != "" {
 		t.Errorf("private path should noindex without body: %s %q", head, body)
 	}
 }
