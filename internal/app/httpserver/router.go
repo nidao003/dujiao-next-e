@@ -552,6 +552,15 @@ func newSeoEntityResolver(c *container.Container) seoEntityResolver {
 	}
 }
 
+// faviconHeadLinks: 浏览器标签图标。空壳本身无 icon link 时浏览器回落
+// /favicon.ico 或前端默认 /dj.svg（独角兽）；两站根路径图标文件由各自
+// 前置代理（subforge-proxy / ya-proxy）按品牌图提供，这里只输出 link。
+const faviconHeadLinks = `<link rel="icon" href="/favicon.ico" sizes="any">` +
+	`<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">` +
+	`<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">` +
+	`<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">` +
+	`<link rel="manifest" href="/site.webmanifest">`
+
 func buildSeoSnippet(cfg map[string]interface{}, path string, entity *seoEntity) (string, string) {
 	brand, _ := cfg["brand"].(map[string]interface{})
 	seo, _ := cfg["seo"].(map[string]interface{})
@@ -570,7 +579,7 @@ func buildSeoSnippet(cfg map[string]interface{}, path string, entity *seoEntity)
 
 	for _, p := range []string{"/me", "/cart", "/checkout", "/pay", "/orders", "/guest", "/auth", "/recharge-orders"} {
 		if path == p || strings.HasPrefix(path, p+"/") {
-			return "<title>" + html.EscapeString(title) + "</title>" +
+			return "<title>" + html.EscapeString(title) + "</title>" + faviconHeadLinks +
 				`<meta name="robots" content="noindex, nofollow">`, ""
 		}
 	}
@@ -588,7 +597,7 @@ func buildSeoSnippet(cfg map[string]interface{}, path string, entity *seoEntity)
 		pageTitle = t + " - " + siteName
 	}
 	if path == "/beginner" {
-		desc = "第一次用 ChatGPT？订订猫新手模式五步带你走完：装网络、查环境、备账号、登录、开通 Plus，零基础几分钟搞定。"
+		desc = "第一次用 ChatGPT？" + siteName + "新手模式五步带你走完：装网络、查环境、备账号、登录、开通 Plus，零基础几分钟搞定。"
 	}
 	if path == "/reset" {
 		desc = "ChatGPT / Codex 额度下一次全局重置大概什么时候来？未来 24/48 小时重置概率、官方信号与上次重置时间，附 Gemini 额度刷新规则说明。"
@@ -625,6 +634,7 @@ func buildSeoSnippet(cfg map[string]interface{}, path string, entity *seoEntity)
 
 	var b strings.Builder
 	b.WriteString("<title>" + html.EscapeString(pageTitle) + "</title>")
+	b.WriteString(faviconHeadLinks)
 	if desc != "" {
 		b.WriteString(`<meta name="description" content="` + html.EscapeString(desc) + `">`)
 	}
