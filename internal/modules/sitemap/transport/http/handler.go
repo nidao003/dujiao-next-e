@@ -58,6 +58,7 @@ func (h *Handler) GetSitemap(c *gin.Context) {
 		return
 	}
 
+	h.maybePingIndexNow(baseURL, xmlStr)
 	c.Header("Cache-Control", "public, max-age=300")
 	c.Data(200, "application/xml; charset=utf-8", []byte(xmlStr))
 }

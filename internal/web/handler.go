@@ -175,7 +175,7 @@ func RegisterUser(r *gin.Engine, fsys fs.FS) error {
 // RegisterUserWithSEO 同 RegisterUser；seoHead 非 nil 时按请求路径生成
 // <head> SEO 片段（title/description/OG/canonical/JSON-LD）注入 SPA 空壳，
 // 让不执行 JS 的爬虫与分享抓取也能拿到站点 meta。返回空串则不注入。
-func RegisterUserWithSEO(r *gin.Engine, fsys fs.FS, seoHead func(path string) string) error {
+func RegisterUserWithSEO(r *gin.Engine, fsys fs.FS, seoHead func(path string) (string, string)) error {
 	if r == nil {
 		return errors.New("nil gin engine")
 	}
@@ -193,9 +193,12 @@ func RegisterUserWithSEO(r *gin.Engine, fsys fs.FS, seoHead func(path string) st
 	serveShell := func(c *gin.Context) {
 		body := indexCached
 		if seoHead != nil {
-			if snippet := seoHead(c.Request.URL.Path); snippet != "" {
+			if head, bodySnippet := seoHead(c.Request.URL.Path); head != "" || bodySnippet != "" {
 				body = bytes.Replace(body, []byte("<title></title>"), nil, 1)
-				body = bytes.Replace(body, []byte("</head>"), []byte(snippet+"</head>"), 1)
+				body = bytes.Replace(body, []byte("</head>"), []byte(head+"</head>"), 1)
+				if bodySnippet != "" {
+					body = bytes.Replace(body, []byte("</body>"), []byte(bodySnippet+"</body>"), 1)
+				}
 			}
 		}
 		serveIndex(c, body)
