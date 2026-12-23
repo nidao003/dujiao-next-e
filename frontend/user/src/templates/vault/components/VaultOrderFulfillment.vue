@@ -36,10 +36,12 @@
       <div class="rounded-sm bg-warning/10 px-2.5 py-2 text-xs font-semibold text-warning">{{ t('orderDetail.fulfillmentTruncatedHint') }}</div>
       <pre class="mt-1 max-h-[260px] overflow-y-auto whitespace-pre-wrap break-all rounded-sm border bg-secondary p-3 font-mono text-[12.5px] text-muted-foreground">{{ fulfillment.payload }}</pre>
     </template>
-    <div v-else-if="fulfillmentDeliveryLines(fulfillment).length" class="mt-1 grid gap-0.5 rounded-sm border bg-secondary p-3 font-mono text-[12.5px] text-muted-foreground">
-      <div v-for="(line, index) in fulfillmentDeliveryLines(fulfillment)" :key="index" class="whitespace-pre-wrap break-all">{{ line }}</div>
-    </div>
-    <pre v-else class="mt-1 whitespace-pre-wrap break-all rounded-sm border bg-secondary p-3 font-mono text-[12.5px] text-muted-foreground">{{ fulfillment.payload }}</pre>
+    <FulfillmentCodeBlock
+      v-else-if="fulfillmentDeliveryLines(fulfillment).length || fulfillment.payload"
+      class="mt-1"
+      :lines="fulfillmentDeliveryLines(fulfillment)"
+      :payload="fulfillment.payload"
+    />
 
     <div v-if="fulfillment.status === 'delivered' && instructionBlocks(items).length" class="mt-1.5 grid gap-2.5">
       <div v-for="(block, bi) in instructionBlocks(items)" :key="bi" class="rounded-md border border-primary/20 bg-primary/10 p-3.5">
@@ -55,6 +57,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Copy, Check, Download, Info } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
+import FulfillmentCodeBlock from '../../../components/FulfillmentCodeBlock.vue'
 import { useOrderDisplayHelpers } from '../../../composables/useOrderDisplayHelpers'
 
 defineProps<{

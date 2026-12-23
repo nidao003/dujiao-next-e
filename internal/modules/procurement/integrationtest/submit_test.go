@@ -3,8 +3,11 @@ package procurement_test
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
@@ -272,8 +275,9 @@ func TestCancelManual_AcceptedKeepsStatusWhenUpstreamRefuses(t *testing.T) {
 	}
 }
 
-// 上游以非 200 + 错误码拒单（如余额不足）时按错误码判断，不可重试的直接拒绝，不反复打上游。
-func TestSubmitToUpstream_HTTPErrorWithNonRetryableCode_Rejects(t *testing.T) {
+// 上游以非 200 + insufficient_balance 拒单（402 形态）：进 waiting_balance
+// 等待充值自动重试，不再 rejected 终态，本地订单不回退。
+func TestSubmitToUpstream_InsufficientBalance_WaitsForTopUp(t *testing.T) {
 	db := setupProcurementTestDB(t)
 	order := createProcTestOrder(t, db, "PROC-HTTP402-001", constants.OrderStatusFulfilling, constants.FulfillmentTypeUpstream)
 	pm := &mappingdomain.Mapping{ConnectionID: 1, LocalProductID: 1, UpstreamProductID: 101, IsActive: true}
@@ -293,12 +297,30 @@ func TestSubmitToUpstream_HTTPErrorWithNonRetryableCode_Rejects(t *testing.T) {
 		ApiKey: "key", ApiSecret: "secret", Protocol: constants.ConnectionProtocolDujiaoNext,
 	})
 	proc := createTestProcurementOrder(t, db, conn.ID, order.ID, order.OrderNo, "pending")
-	_ = newTestProcurementService(db, connSvc).SubmitToUpstream(proc.ID)
+	queue := &stubProcurementQueue{}
+	notifier := &stubFailureNotifier{}
+	svc := newTestProcurementServiceWithStubs(db, connSvc, queue, notifier)
+	if err := svc.SubmitToUpstream(proc.ID); err != nil {
+		t.Fatalf("SubmitToUpstream: %v", err)
+	}
 
 	var updated ProcurementOrder
 	db.First(&updated, proc.ID)
-	if updated.Status != constants.ProcurementStatusRejected || updated.RetryCount != 0 {
-		t.Fatalf("expected rejected without retries, got status=%q retry_count=%d", updated.Status, updated.RetryCount)
+	if updated.Status != constants.ProcurementStatusWaitingBalance || updated.RetryCount != 1 || updated.NextRetryAt == nil {
+		t.Fatalf("expected waiting_balance with scheduled retry, got status=%q retry_count=%d next_retry_at=%v",
+			updated.Status, updated.RetryCount, updated.NextRetryAt)
+	}
+	if len(queue.submits) != 1 {
+		t.Fatalf("expected retry enqueued once, got %v", queue.submits)
+	}
+	// 告警文案与实际行为一致：自动续跑
+	if len(notifier.messages) != 1 || !strings.Contains(notifier.messages[0], "will retry automatically") {
+		t.Fatalf("expected one auto-retry alert, got %v", notifier.messages)
+	}
+	var updatedOrder orderdomain.Order
+	db.First(&updatedOrder, order.ID)
+	if updatedOrder.Status != constants.OrderStatusFulfilling {
+		t.Fatalf("order must not roll back while waiting, got %q", updatedOrder.Status)
 	}
 }
 
@@ -370,5 +392,197 @@ func TestSubmitToUpstream_StatusChangedDuringRequest_KeepsStatusAndRecordsUpstre
 					concurrent, updated.Status, updated.UpstreamOrderID, updated.UpstreamOrderNo)
 			}
 		})
+	}
+}
+
+// setupBalanceTestProcurement 建好映射与连接，返回可直接提交的采购单。
+func setupBalanceTestProcurement(t *testing.T, orderNo string, handler http.HandlerFunc) (*procurementTestFixture, func()) {
+	t.Helper()
+	db := setupProcurementTestDB(t)
+	order := createProcTestOrder(t, db, orderNo, constants.OrderStatusFulfilling, constants.FulfillmentTypeUpstream)
+	pm := &mappingdomain.Mapping{ConnectionID: 1, LocalProductID: 1, UpstreamProductID: 101, IsActive: true}
+	db.Create(pm)
+	db.Create(&mappingdomain.SKUMapping{ProductMappingID: pm.ID, LocalSKUID: 1, UpstreamSKUID: 201, UpstreamIsActive: true})
+	server := httptest.NewServer(handler)
+	connSvc := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connSvc.Create(siteconnectionapp.CreateInput{
+		Name: "test-upstream", BaseURL: server.URL,
+		ApiKey: "key", ApiSecret: "secret", Protocol: constants.ConnectionProtocolDujiaoNext,
+	})
+	if err != nil {
+		server.Close()
+		t.Fatalf("create connection: %v", err)
+	}
+	proc := createTestProcurementOrder(t, db, conn.ID, order.ID, order.OrderNo, "pending")
+	return &procurementTestFixture{db: db, order: order, proc: proc, connSvc: connSvc}, server.Close
+}
+
+// 余额不足 → 充值到账 → 下一次重试自动成单；两次下单用同一
+// downstream_order_no 幂等键，不重复采购。
+func TestSubmitToUpstream_BalanceTopUp_AutoResumesIdempotently(t *testing.T) {
+	var createCalls atomic.Int32
+	var downstreamNos []string
+	fixture, closeServer := setupBalanceTestProcurement(t, "PROC-TOPUP-001", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var payload map[string]any
+		_ = json.Unmarshal(body, &payload)
+		if no, _ := payload["downstream_order_no"].(string); no != "" {
+			downstreamNos = append(downstreamNos, no)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if createCalls.Add(1) == 1 {
+			w.WriteHeader(http.StatusPaymentRequired)
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error_code": "insufficient_balance", "error_message": "balance not enough"})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok": true, "order_id": 999, "order_no": "UP-999", "status": "paid", "amount": "50.00", "currency": "CNY",
+		})
+	})
+	defer closeServer()
+	svc := newTestProcurementService(fixture.db, fixture.connSvc)
+
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err != nil {
+		t.Fatalf("first submit: %v", err)
+	}
+	var updated ProcurementOrder
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusWaitingBalance {
+		t.Fatalf("expected waiting_balance, got %q", updated.Status)
+	}
+
+	// 模拟充值到账后队列重试触发的再次提交
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err != nil {
+		t.Fatalf("resume submit: %v", err)
+	}
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusAccepted || updated.UpstreamOrderID != 999 {
+		t.Fatalf("expected accepted with upstream 999, got status=%q upstream=%d", updated.Status, updated.UpstreamOrderID)
+	}
+	if len(downstreamNos) != 2 || downstreamNos[0] != fixture.order.OrderNo || downstreamNos[1] != fixture.order.OrderNo {
+		t.Fatalf("idempotency key downstream_order_no must be stable, got %v", downstreamNos)
+	}
+}
+
+// payment_failed 形态（建单后扣款失败、上游自动取消并回单号）：取消单号
+// 落库进等待态；续跑前先查上游单状态（canceled）再用同一幂等键重下，
+// 不双扣。
+func TestSubmitToUpstream_PaymentFailedCanceled_RecordsAndResumes(t *testing.T) {
+	var createCalls, getCalls atomic.Int32
+	fixture, closeServer := setupBalanceTestProcurement(t, "PROC-PAYFAIL-001", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			getCalls.Add(1)
+			json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "order_id": 555, "order_no": "UP-555", "status": "canceled", "amount": "50.00", "currency": "CNY",
+			})
+			return
+		}
+		if createCalls.Add(1) == 1 {
+			json.NewEncoder(w).Encode(map[string]any{
+				"ok": false, "order_id": 555, "order_no": "UP-555", "status": "canceled",
+				"error_code": "payment_failed", "error_message": "wallet payment failed: insufficient balance",
+			})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok": true, "order_id": 556, "order_no": "UP-556", "status": "paid", "amount": "50.00", "currency": "CNY",
+		})
+	})
+	defer closeServer()
+	svc := newTestProcurementService(fixture.db, fixture.connSvc)
+
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err != nil {
+		t.Fatalf("first submit: %v", err)
+	}
+	var updated ProcurementOrder
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusWaitingBalance || updated.UpstreamOrderID != 555 {
+		t.Fatalf("expected waiting_balance with canceled upstream order recorded, got status=%q upstream=%d",
+			updated.Status, updated.UpstreamOrderID)
+	}
+
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err != nil {
+		t.Fatalf("resume submit: %v", err)
+	}
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusAccepted || updated.UpstreamOrderID != 556 {
+		t.Fatalf("expected accepted with new upstream 556, got status=%q upstream=%d", updated.Status, updated.UpstreamOrderID)
+	}
+	if getCalls.Load() != 1 {
+		t.Fatalf("resume must verify existing upstream order once, got %d GETs", getCalls.Load())
+	}
+}
+
+// 重投前核实发现上游已有活单（已付款）：直接接管轮询，绝不新建第二单。
+func TestSubmitToUpstream_ExistingLiveUpstreamOrder_NotResubmitted(t *testing.T) {
+	var createCalls atomic.Int32
+	fixture, closeServer := setupBalanceTestProcurement(t, "PROC-LIVE-001", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			json.NewEncoder(w).Encode(map[string]any{
+				"ok": true, "order_id": 777, "order_no": "UP-777", "status": "paid", "amount": "50.00", "currency": "CNY",
+			})
+			return
+		}
+		createCalls.Add(1)
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "order_id": 778, "order_no": "UP-778"})
+	})
+	defer closeServer()
+	fixture.db.Model(fixture.proc).Updates(map[string]interface{}{
+		"status":            constants.ProcurementStatusWaitingBalance,
+		"upstream_order_id": uint(777),
+		"upstream_order_no": "UP-777",
+	})
+	queue := &stubProcurementQueue{}
+	svc := newTestProcurementServiceWithStubs(fixture.db, fixture.connSvc, queue, nil)
+
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err != nil {
+		t.Fatalf("SubmitToUpstream: %v", err)
+	}
+	if createCalls.Load() != 0 {
+		t.Fatalf("must not create a second upstream order, got %d creates", createCalls.Load())
+	}
+	var updated ProcurementOrder
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusAccepted || updated.UpstreamOrderID != 777 {
+		t.Fatalf("expected accepted adopting upstream 777, got status=%q upstream=%d", updated.Status, updated.UpstreamOrderID)
+	}
+	if len(queue.polls) != 1 {
+		t.Fatalf("expected poll enqueued for adopted order, got %v", queue.polls)
+	}
+}
+
+// 等待窗口超限（retry_count 达上限）：转 rejected、回退本地订单、
+// 告警文案写明需人工介入。
+func TestSubmitToUpstream_WaitingBalanceCapExhausted_RejectsForManual(t *testing.T) {
+	fixture, closeServer := setupBalanceTestProcurement(t, "PROC-CAP-001", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusPaymentRequired)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error_code": "insufficient_balance", "error_message": "balance not enough"})
+	})
+	defer closeServer()
+	// waitingBalanceMaxRetries = 576（约 48 小时窗口）
+	fixture.db.Model(fixture.proc).Updates(map[string]interface{}{
+		"status": constants.ProcurementStatusWaitingBalance, "retry_count": 576,
+	})
+	notifier := &stubFailureNotifier{}
+	svc := newTestProcurementServiceWithStubs(fixture.db, fixture.connSvc, nil, notifier)
+
+	if err := svc.SubmitToUpstream(fixture.proc.ID); err == nil {
+		t.Fatal("expected rejection error after waiting cap")
+	}
+	var updated ProcurementOrder
+	fixture.db.First(&updated, fixture.proc.ID)
+	if updated.Status != constants.ProcurementStatusRejected {
+		t.Fatalf("expected rejected, got %q", updated.Status)
+	}
+	if !strings.Contains(updated.ErrorMessage, "manual intervention required") {
+		t.Fatalf("error must say manual intervention required, got %q", updated.ErrorMessage)
+	}
+	var updatedOrder orderdomain.Order
+	fixture.db.First(&updatedOrder, fixture.order.ID)
+	if updatedOrder.Status != constants.OrderStatusPaid {
+		t.Fatalf("order must roll back to paid, got %q", updatedOrder.Status)
 	}
 }

@@ -179,14 +179,10 @@
                     </div>
                     <div class="rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-all overflow-hidden max-h-48 overflow-y-auto">{{ child.fulfillment.payload }}</div>
                   </div>
-                  <div v-else-if="fulfillmentDeliveryLines(child.fulfillment).length"
-                    class="mt-3 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground space-y-1 break-all overflow-hidden">
-                    <div v-for="(line, index) in fulfillmentDeliveryLines(child.fulfillment)" :key="`child-fulfillment-${child.id}-${index}`">{{ line }}</div>
-                  </div>
-                  <div v-else-if="child.fulfillment.payload"
-                    class="mt-3 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-all overflow-hidden">
-                    {{ child.fulfillment.payload }}
-                  </div>
+                  <FulfillmentCodeBlock v-else-if="fulfillmentDeliveryLines(child.fulfillment).length || child.fulfillment.payload"
+                    class="mt-3"
+                    :lines="fulfillmentDeliveryLines(child.fulfillment)"
+                    :payload="child.fulfillment.payload" />
                   <div v-if="child.fulfillment.status === 'delivered' && instructionBlocks(child.items).length"
                     class="mt-4 space-y-3">
                     <div v-for="(block, bi) in instructionBlocks(child.items)" :key="`guest-child-inst-${child.id}-${bi}`"
@@ -235,14 +231,10 @@
             </div>
             <div class="rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-all overflow-hidden max-h-64 overflow-y-auto">{{ order.fulfillment.payload }}</div>
           </div>
-          <div v-else-if="fulfillmentDeliveryLines(order.fulfillment).length"
-            class="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground space-y-1 break-all overflow-hidden">
-            <div v-for="(line, index) in fulfillmentDeliveryLines(order.fulfillment)" :key="`fulfillment-${order.order_no || 'order'}-${index}`">{{ line }}</div>
-          </div>
-          <div v-else
-            class="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-all overflow-hidden">
-            {{ order.fulfillment.payload }}
-          </div>
+          <FulfillmentCodeBlock v-else-if="fulfillmentDeliveryLines(order.fulfillment).length || order.fulfillment.payload"
+            class="mt-4"
+            :lines="fulfillmentDeliveryLines(order.fulfillment)"
+            :payload="order.fulfillment.payload" />
           <div v-if="order.fulfillment.status === 'delivered' && instructionBlocks(order.items).length"
             class="mt-4 space-y-3">
             <div v-for="(block, bi) in instructionBlocks(order.items)" :key="`guest-order-inst-${bi}`"
@@ -419,6 +411,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import FulfillmentCodeBlock from '../components/FulfillmentCodeBlock.vue'
 import { useGuestOrderDetail } from '../composables/useGuestOrderDetail'
 
 const { t } = useI18n()

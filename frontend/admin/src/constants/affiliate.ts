@@ -1,3 +1,6 @@
+export const AFFILIATE_PROFILE_TYPE_STANDARD = 'standard'
+export const AFFILIATE_PROFILE_TYPE_AGENT = 'agent'
+
 export const AFFILIATE_PROFILE_STATUS_ACTIVE = 'active'
 export const AFFILIATE_PROFILE_STATUS_DISABLED = 'disabled'
 

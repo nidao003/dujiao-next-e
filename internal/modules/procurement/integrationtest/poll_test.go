@@ -192,3 +192,50 @@ func TestSyncAcceptedOrders_RequeuesStalledSubmissions(t *testing.T) {
 		t.Fatalf("expected only stalled procurement %d requeued (fresh %d skipped), got %v", stalled.ID, fresh.ID, queue.submitted)
 	}
 }
+
+// 轮询查到上游已交付但交付内容为空（fulfillment 缺失）：护栏拦下、采购单
+// 保持 accepted，轮询显式 requeue 继续重拉，不抛错断链。
+func TestPollUpstreamStatus_EmptyDelivery_RequeuesPoll(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	order := createProcTestOrder(t, db, "PROC-POLL-EMPTY-001", constants.OrderStatusFulfilling, constants.FulfillmentTypeUpstream)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok": true, "order_id": 999, "order_no": "UP-999",
+			"status": "completed", "amount": "50.00", "currency": "CNY",
+			// 无 fulfillment 字段：订单 completed 但交付记录缺失的空交付形态
+		})
+	}))
+	defer server.Close()
+
+	connSvc := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, _ := connSvc.Create(siteconnectionapp.CreateInput{
+		Name: "poll-empty-upstream", BaseURL: server.URL,
+		ApiKey: "key", ApiSecret: "secret", Protocol: constants.ConnectionProtocolDujiaoNext,
+	})
+	proc := createTestProcurementOrder(t, db, conn.ID, order.ID, order.OrderNo, constants.ProcurementStatusAccepted)
+	db.Model(proc).Updates(map[string]interface{}{
+		"upstream_order_id": uint(999),
+		"upstream_order_no": "UP-999",
+	})
+
+	queue := &stubProcurementQueue{}
+	svc := newTestProcurementServiceWithStubs(db, connSvc, queue, nil)
+	if err := svc.PollUpstreamStatus(proc.ID); err != nil {
+		t.Fatalf("PollUpstreamStatus must not error on empty delivery: %v", err)
+	}
+	if len(queue.polls) != 1 {
+		t.Fatalf("expected poll explicitly requeued once, got %v", queue.polls)
+	}
+	var updatedProc ProcurementOrder
+	db.First(&updatedProc, proc.ID)
+	if updatedProc.Status != constants.ProcurementStatusAccepted {
+		t.Fatalf("procurement must stay accepted, got %q", updatedProc.Status)
+	}
+	var updatedOrder orderdomain.Order
+	db.First(&updatedOrder, order.ID)
+	if updatedOrder.Status != constants.OrderStatusFulfilling {
+		t.Fatalf("order must stay fulfilling, got %q", updatedOrder.Status)
+	}
+}

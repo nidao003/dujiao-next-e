@@ -70,13 +70,13 @@ func (s *Service) SetConfig(cfg *config.EmailConfig) {
 // SendVerifyCode 发送邮箱验证码
 func (s *Service) SendVerifyCode(toEmail, code, purpose, locale string, brand mailbrand.Brand) error {
 	subject, body := buildVerifyCodeContent(code, purpose, locale, brand)
-	return s.sendHTMLEmail(toEmail, subject, body, buildHTMLEmail(subject, body, brand, code), brand)
+	return s.sendHTMLEmail(toEmail, subject, body, buildHTMLEmail(subject, body, brand, code, mailDelivery{}), brand)
 }
 
 // SendOrderStatusEmail 发送订单状态通知
 func (s *Service) SendOrderStatusEmail(toEmail string, input notificationcontract.OrderStatusEmailInput, locale string) error {
 	subject, body := buildOrderStatusContent(input, locale)
-	htmlBody := buildHTMLEmail(subject, body, orderMailBrand(input), "")
+	htmlBody := buildHTMLEmail(subject, body, orderMailBrand(input), "", orderMailDelivery(input, locale))
 	if input.AttachmentName != "" && input.AttachmentContent != "" {
 		return s.sendEmailWithAttachment(toEmail, subject, body, htmlBody, input.AttachmentName, input.AttachmentContent, input.MailBrand)
 	}
@@ -89,7 +89,7 @@ func (s *Service) SendOrderStatusEmailWithTemplate(toEmail string, input notific
 		return s.SendOrderStatusEmail(toEmail, input, locale)
 	}
 	subject, body := buildOrderStatusContentFromTemplate(input, locale, *tmplSetting)
-	htmlBody := buildHTMLEmail(subject, body, orderMailBrand(input), "")
+	htmlBody := buildHTMLEmail(subject, body, orderMailBrand(input), "", orderMailDelivery(input, locale))
 	if input.AttachmentName != "" && input.AttachmentContent != "" {
 		return s.sendEmailWithAttachment(toEmail, subject, body, htmlBody, input.AttachmentName, input.AttachmentContent, input.MailBrand)
 	}
@@ -187,7 +187,27 @@ func (s *Service) SendCustomEmail(toEmail, subject, body string) error {
 	if s.cfg != nil {
 		brand.FromName = s.cfg.FromName
 	}
-	return s.sendHTMLEmail(toEmail, subject, body, buildHTMLEmail(subject, body, brand, ""), brand)
+	return s.sendHTMLEmail(toEmail, subject, body, buildHTMLEmail(subject, body, brand, "", mailDelivery{}), brand)
+}
+
+// orderMailDelivery 交付大字卡内容：仅交付/完成邮件带交付内容时渲染，
+// 退款等状态即使 input 里有 FulfillmentInfo 也不展示，避免误发兑换码。
+// 交付内容过大走附件时 FulfillmentInfo 为空，同样不渲染（正文有附件提示）。
+func orderMailDelivery(input notificationcontract.OrderStatusEmailInput, locale string) mailDelivery {
+	status := strings.ToLower(strings.TrimSpace(input.Status))
+	if status != constants.OrderStatusDelivered && status != constants.OrderStatusCompleted {
+		return mailDelivery{}
+	}
+	content := strings.TrimSpace(input.FulfillmentInfo)
+	if content == "" {
+		return mailDelivery{}
+	}
+	normalized := normalizeLocale(locale)
+	return mailDelivery{
+		Label:   i18n.T(normalized, "email.order_status.delivery_label"),
+		Hint:    i18n.T(normalized, "email.order_status.delivery_copy_hint"),
+		Content: content,
+	}
 }
 
 // orderMailBrand 订单邮件品牌：优先 MailBrand，缺项用 input 的站点名/URL 补齐。

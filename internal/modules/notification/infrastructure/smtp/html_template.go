@@ -70,9 +70,20 @@ func hostOf(raw string) string {
 	return strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(raw, "https://"), "http://"))
 }
 
+// mailDelivery 交付内容（CDK/兑换码）：单独渲染成大字加粗卡，与订单信息、
+// 使用说明分开；每行独立成块并 user-select:all，点按/长按即全选该行复制，
+// 避免连标签说明一起复制出错。邮件客户端不执行 JS，无法做真复制按钮。
+type mailDelivery struct {
+	Label   string
+	Hint    string
+	Content string
+}
+
 // buildHTMLEmail 把纯文本正文渲染进品牌卡片。highlight 非空时（如验证码）
 // 在正文上方渲染大字重点卡，并从正文段落中去掉单独成行的该值避免重复。
-func buildHTMLEmail(subject, body string, brand mailbrand.Brand, highlight string) string {
+// delivery.Content 非空时渲染交付大字卡，并从正文里去掉同一份交付文本，
+// 避免正文里再出现一份小字版。
+func buildHTMLEmail(subject, body string, brand mailbrand.Brand, highlight string, delivery mailDelivery) string {
 	theme := themeForBrand(brand)
 	siteName := strings.TrimSpace(brand.SiteName)
 	if siteName == "" {
@@ -114,7 +125,10 @@ func buildHTMLEmail(subject, body string, brand mailbrand.Brand, highlight strin
 			"<span style=\"font-size:42px;font-weight:800;letter-spacing:12px;color:%s\">%s</span></div>",
 			theme.highlightBg, theme.highlightBorder, theme.accentDark, html.EscapeString(strings.TrimSpace(highlight)))
 	}
-	b.WriteString(renderBodyHTML(body, theme, highlight))
+	if strings.TrimSpace(delivery.Content) != "" {
+		b.WriteString(renderDeliveryCard(delivery, theme))
+	}
+	b.WriteString(renderBodyHTML(body, theme, highlight, delivery.Content))
 	b.WriteString("</div>")
 
 	// 页脚
@@ -130,9 +144,51 @@ func buildHTMLEmail(subject, body string, brand mailbrand.Brand, highlight strin
 	return b.String()
 }
 
+// renderDeliveryCard 交付大字卡：CDK/兑换码逐行独立大字加粗，与其他信息分开。
+// 子订单分组头（[订单号]）只作小字标签；过长的行（如人工交付说明）降字号左对齐，
+// 仍加粗成块。每行 user-select:all，复制时只选中该行本身。
+func renderDeliveryCard(delivery mailDelivery, theme mailTheme) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "<div style=\"margin:8px 0 24px;background:%s;border:1px solid %s;border-radius:18px;padding:20px 20px 12px\">",
+		theme.highlightBg, theme.highlightBorder)
+	if label := strings.TrimSpace(delivery.Label); label != "" {
+		fmt.Fprintf(&b, "<div style=\"margin:0 0 12px;font-size:13px;font-weight:700;letter-spacing:2px;color:%s\">%s</div>",
+			theme.accentDark, html.EscapeString(label))
+	}
+	for _, rawLine := range strings.Split(delivery.Content, "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			fmt.Fprintf(&b, "<div style=\"margin:6px 0 8px;font-size:12px;color:%s\">%s</div>",
+				theme.muted, html.EscapeString(line))
+			continue
+		}
+		size, align := 20, "center"
+		if len([]rune(line)) > 64 {
+			size, align = 16, "left"
+		}
+		fmt.Fprintf(&b, "<div style=\"margin:0 0 10px;background:#ffffff;border:1px solid %s;border-radius:14px;padding:16px 12px;"+
+			"font-family:ui-monospace,Menlo,Consolas,monospace;font-size:%dpx;font-weight:800;letter-spacing:0.5px;line-height:1.5;"+
+			"text-align:%s;color:%s;word-break:break-all;user-select:all;-webkit-user-select:all\">%s</div>",
+			theme.highlightBorder, size, align, theme.title, html.EscapeString(line))
+	}
+	if hint := strings.TrimSpace(delivery.Hint); hint != "" {
+		fmt.Fprintf(&b, "<div style=\"margin:2px 0 8px;font-size:12px;line-height:1.6;text-align:center;color:%s\">%s</div>",
+			theme.muted, html.EscapeString(hint))
+	}
+	b.WriteString("</div>")
+	return b.String()
+}
+
 // renderBodyHTML 纯文本段落转 HTML：标签：值 行渲染成信息行，
 // 其余段落保留换行；交付内容等长文本自动等宽块呈现。
-func renderBodyHTML(body string, theme mailTheme, highlight string) string {
+// deliveryContent 已由大字卡单独呈现时，从正文去掉同一份文本及其空标签行。
+func renderBodyHTML(body string, theme mailTheme, highlight string, deliveryContent string) string {
+	if content := strings.TrimSpace(deliveryContent); content != "" {
+		body = strings.Replace(body, content, "", 1)
+	}
 	body = strings.TrimSpace(body)
 	if body == "" {
 		return ""
@@ -142,6 +198,10 @@ func renderBodyHTML(body string, theme mailTheme, highlight string) string {
 	for _, para := range paragraphs {
 		para = strings.TrimSpace(para)
 		if para == "" {
+			continue
+		}
+		// 交付文本被大字卡抽走后剩下的空标签行（如「交付内容：」）不再单独出现
+		if strings.TrimSpace(deliveryContent) != "" && isDeliveryLabelOnly(para) {
 			continue
 		}
 		lines := strings.Split(para, "\n")
@@ -181,6 +241,15 @@ func renderBodyHTML(body string, theme mailTheme, highlight string) string {
 			theme.text, linkifyEscaped(text, theme))
 	}
 	return b.String()
+}
+
+func isDeliveryLabelOnly(para string) bool {
+	label := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(para), "：:"))
+	switch label {
+	case "交付内容", "交付內容", "Delivery content":
+		return true
+	}
+	return false
 }
 
 func allLabelLines(lines []string) bool {

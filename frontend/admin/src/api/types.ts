@@ -827,7 +827,7 @@ export interface AdminAffiliateCommission {
   updated_at: string
   affiliate_code?: string
   user_email?: string
-  affiliate_profile?: { id: number; user_id: number; code: string; user_email?: string; user_display_name?: string; user?: { id: number; email: string; display_name?: string } }
+  affiliate_profile?: { id: number; user_id: number; code: string; profile_type?: string; profit_share_percent?: number; user_email?: string; user_display_name?: string; user?: { id: number; email: string; display_name?: string } }
   order?: { id: number; order_no: string; total_amount?: number }
 }
 
@@ -849,7 +849,7 @@ export interface AdminAffiliateWithdraw {
   updated_at: string
   affiliate_code?: string
   user_email?: string
-  affiliate_profile?: { id: number; user_id: number; code: string; user_email?: string; user_display_name?: string; user?: { id: number; email: string; display_name?: string } }
+  affiliate_profile?: { id: number; user_id: number; code: string; profile_type?: string; profit_share_percent?: number; user_email?: string; user_display_name?: string; user?: { id: number; email: string; display_name?: string } }
 }
 
 export interface AdminResellerUser {

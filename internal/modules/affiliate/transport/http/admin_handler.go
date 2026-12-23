@@ -27,6 +27,8 @@ type AdminService interface {
 	ReviewWithdrawWithPayout(adminID, withdrawID uint, action, reason, payoutMethod, payoutNote string) (*affiliatedomain.WithdrawRequest, error)
 	AdminOpenAgent(input affiliateapp.AdminOpenAgentInput) (*affiliatedomain.Profile, error)
 	AdminUpdateAgent(profileID uint, sharePercent decimal.Decimal, remark, status string) (*affiliatedomain.Profile, error)
+	ListAdminAgents(filter affiliateapp.AdminProfileListFilter) ([]affiliateapp.AdminAgentItem, int64, error)
+	ListAdminOrderChannels(orderIDs []uint) ([]affiliateapp.OrderChannelItem, error)
 }
 
 type profileStatusRequest struct {
@@ -102,6 +104,7 @@ func (h *AdminHandler) ListAffiliateCommissions(c *gin.Context) {
 		OrderNo:            strings.TrimSpace(c.Query("order_no")),
 		Status:             strings.TrimSpace(c.Query("status")),
 		Keyword:            strings.TrimSpace(c.Query("keyword")),
+		ProfileType:        strings.TrimSpace(c.Query("profile_type")),
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
@@ -121,6 +124,7 @@ func (h *AdminHandler) ListAffiliateWithdraws(c *gin.Context) {
 		AffiliateProfileID: profileID,
 		Status:             strings.TrimSpace(c.Query("status")),
 		Keyword:            strings.TrimSpace(c.Query("keyword")),
+		ProfileType:        strings.TrimSpace(c.Query("profile_type")),
 	})
 	if err != nil {
 		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
@@ -300,4 +304,35 @@ func (h *AdminHandler) UpdateAgent(c *gin.Context) {
 		return
 	}
 	response.Success(c, profile)
+}
+
+// ListAdminAgents 管理端大代理管理列表（链接/点击/注册/订单/金额/转化/分成）。
+func (h *AdminHandler) ListAdminAgents(c *gin.Context) {
+	page, pageSize := ginutil.ParsePagination(c)
+	rows, total, err := h.svc.ListAdminAgents(affiliateapp.AdminProfileListFilter{
+		Page: page, PageSize: pageSize,
+		Status: strings.TrimSpace(c.Query("status")), Code: strings.TrimSpace(c.Query("code")),
+		Keyword: strings.TrimSpace(c.Query("keyword")),
+	})
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
+		return
+	}
+	response.SuccessWithPage(c, rows, response.BuildPagination(page, pageSize, total))
+}
+
+// ListAdminOrderChannels 管理端订单渠道批量查询：?order_ids=1,2,3
+func (h *AdminHandler) ListAdminOrderChannels(c *gin.Context) {
+	ids := []uint{}
+	for _, part := range strings.Split(c.Query("order_ids"), ",") {
+		if id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64); err == nil && id > 0 {
+			ids = append(ids, uint(id))
+		}
+	}
+	rows, err := h.svc.ListAdminOrderChannels(ids)
+	if err != nil {
+		ginutil.RespondError(c, response.CodeInternal, "error.user_fetch_failed", err)
+		return
+	}
+	response.Success(c, rows)
 }

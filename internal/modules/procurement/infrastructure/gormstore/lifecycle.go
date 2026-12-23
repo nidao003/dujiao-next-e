@@ -123,6 +123,28 @@ func (l *Lifecycle) DeliverUpstreamOrder(orderID uint, fulfillment *procurementc
 				}).Error; err != nil {
 					return err
 				}
+			} else if (&procurementcontract.Fulfillment{
+				Payload: existing.Payload, DeliveryData: existing.LogisticsJSON,
+			}).IsEmpty() && !fulfillment.IsEmpty() {
+				// 已有行 payload 与 logistics 双空（护栏上线前的历史空行等）：
+				// 允许后续重拉到的真实交付回填；已有非空内容则绝不覆盖，
+				// 防迟到回调冲掉已交付内容。
+				deliveredAt := fulfillment.DeliveredAt
+				if deliveredAt == nil {
+					deliveredAt = &now
+				}
+				if err := tx.Model(&lifecycleFulfillmentRecord{}).
+					Where("id = ?", existing.ID).
+					Updates(map[string]interface{}{
+						"type":           constants.FulfillmentTypeUpstream,
+						"status":         constants.FulfillmentStatusDelivered,
+						"payload":        fulfillment.Payload,
+						"logistics_json": fulfillment.DeliveryData,
+						"delivered_at":   deliveredAt,
+						"updated_at":     now,
+					}).Error; err != nil {
+					return err
+				}
 			}
 		}
 		delivered = true

@@ -1,10 +1,12 @@
 package application
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/dujiao-next/internal/cache"
 	"github.com/dujiao-next/internal/constants"
 	"github.com/dujiao-next/internal/logger"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
@@ -25,6 +27,28 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 
 	// 状态机守卫：已进入终态的采购单不再接受交付 / 取消回调
 	if !isUpstreamTransitionAllowed(procOrder.Status, upstreamStatus) {
+		// 例外：已 fulfilled 的采购单收到带真实内容的交付时，只做空行回填
+		// （历史空交付行自愈），不改状态、不重复通知。已有非空内容时
+		// DeliverUpstreamOrder 不覆盖，本地订单已退款/取消时不写入。
+		if (procOrder.Status == constants.ProcurementStatusFulfilled ||
+			procOrder.Status == constants.ProcurementStatusCompleted) &&
+			(upstreamStatus == "delivered" || upstreamStatus == "completed" || upstreamStatus == "fulfilled") &&
+			!fulfillment.IsEmpty() && s.orderLifecycle != nil {
+			if _, err := s.createUpstreamFulfillment(procOrder.LocalOrderID, fulfillment, now); err != nil {
+				return err
+			}
+			if strings.TrimSpace(procOrder.UpstreamPayload) == "" {
+				_, _ = s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, procOrder.Status, map[string]interface{}{
+					"upstream_payload": fulfillment.StoredPayload(),
+					"updated_at":       now,
+				})
+			}
+			logger.Infow("procurement_empty_fulfillment_backfilled",
+				"procurement_order_id", procOrder.ID,
+				"local_order_id", procOrder.LocalOrderID,
+			)
+			return nil
+		}
 		logger.Warnw("procurement_callback_transition_rejected",
 			"procurement_order_id", procOrder.ID,
 			"current_status", procOrder.Status,
@@ -35,6 +59,49 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 
 	switch upstreamStatus {
 	case "delivered", "completed", "fulfilled":
+		// 空交付护栏（回调 / 轮询 / 巡检三路共用入口）：上游报已交付但交付内容
+		// 为空时不置订单 delivered、不置采购单 fulfilled——一旦进入终态，状态机
+		// 会拒绝后续带真实数据的交付，空交付将被永久钉死。保持当前状态等待重拉，
+		// 返回错误让回调方回 ok=false 触发上游重试；轮询路径据此显式 requeue。
+		if fulfillment.IsEmpty() {
+			age := now.Sub(procOrder.CreatedAt)
+			escalated := age > 24*time.Hour
+			logger.Warnw("procurement_empty_delivery_blocked",
+				"procurement_order_id", procOrder.ID,
+				"local_order_id", procOrder.LocalOrderID,
+				"upstream_order_no", procOrder.UpstreamOrderNo,
+				"current_status", procOrder.Status,
+				"age", age.String(),
+				"escalated", escalated,
+			)
+			_, _ = s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, procOrder.Status, map[string]interface{}{
+				"error_message": "upstream reported delivered with empty fulfillment; waiting for redelivery",
+				"updated_at":    now,
+			})
+			// 告警节流：同单每小时至多一条，超 24 小时升级为需人工介入（独立节流键，
+			// 不被先前的普通告警吞掉）。年龄以采购单创建时间计，避免每次重拉刷新
+			// updated_at 让超时永远达不到。
+			alertKind := "empty_delivery"
+			alertMessage := "upstream reported delivered with empty fulfillment; order kept open and will be re-polled automatically"
+			if escalated {
+				alertKind = "empty_delivery_escalated"
+				alertMessage = fmt.Sprintf("upstream fulfillment still empty %s after procurement creation; manual intervention required", age.Round(time.Hour))
+			}
+			alertKey := fmt.Sprintf("procurement:%s_alert:%d", alertKind, procOrder.ID)
+			throttled := false
+			if last, ok := s.alertLastSent.Load(alertKey); ok {
+				if lastSent, ok := last.(time.Time); ok && now.Sub(lastSent) < time.Hour {
+					throttled = true
+				}
+			}
+			if !throttled {
+				if first, cacheErr := cache.SetNX(context.Background(), alertKey, "1", time.Hour); cacheErr != nil || first {
+					s.alertLastSent.Store(alertKey, now)
+					s.notifyProcurementFailure(procOrder, alertMessage)
+				}
+			}
+			return fmt.Errorf("%w: procurement %d", procurementcontract.ErrEmptyDelivery, procOrder.ID)
+		}
 		// 先在一个事务里复核本地订单、写交付记录并置为已交付（幂等），再推进采购单状态；
 		// 写入失败时采购单保持非终态以便上游重试
 		delivered := true
@@ -51,12 +118,14 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 			}
 		}
 
-		// 更新采购单状态
+		// 更新采购单状态。upstream_payload 存 StoredPayload：payload 为空白而
+		// delivery_data 非空时同步其 JSON，避免交付内容只剩一份拷贝。
 		updates := map[string]interface{}{
-			"updated_at": now,
+			"updated_at":    now,
+			"error_message": "",
 		}
 		if fulfillment != nil {
-			updates["upstream_payload"] = fulfillment.Payload
+			updates["upstream_payload"] = fulfillment.StoredPayload()
 		}
 		fulfilled, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusFulfilled, updates)
 		if err != nil {
@@ -145,8 +214,8 @@ func (s *Service) HandleUpstreamCallback(procurementOrderID uint, upstreamStatus
 		updates := map[string]interface{}{
 			"updated_at": now,
 		}
-		if fulfillment != nil {
-			updates["upstream_payload"] = fulfillment.Payload
+		if fulfillment != nil && !fulfillment.IsEmpty() {
+			updates["upstream_payload"] = fulfillment.StoredPayload()
 		}
 		targetStatus := constants.ProcurementStatusPartiallyRefunded
 		if upstreamStatus == "refunded" {

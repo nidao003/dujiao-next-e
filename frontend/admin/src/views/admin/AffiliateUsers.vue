@@ -3,7 +3,12 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
-import { AFFILIATE_PROFILE_STATUS_ACTIVE, AFFILIATE_PROFILE_STATUS_DISABLED } from '@/constants/affiliate'
+import {
+  AFFILIATE_PROFILE_STATUS_ACTIVE,
+  AFFILIATE_PROFILE_STATUS_DISABLED,
+  AFFILIATE_PROFILE_TYPE_AGENT,
+  AFFILIATE_PROFILE_TYPE_STANDARD,
+} from '@/constants/affiliate'
 import IdCell from '@/components/IdCell.vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -72,6 +77,7 @@ const filters = reactive({
   keyword: '',
   code: '',
   status: '__all__',
+  profileType: '__all__',
 })
 
 const normalizeFilterValue = (value: string) => (value === '__all__' ? '' : value)
@@ -108,6 +114,7 @@ const fetchRows = async (page = 1, options: ListFetchOptions = {}) => {
       keyword: filters.keyword || undefined,
       code: filters.code || undefined,
       status: normalizeFilterValue(filters.status) || undefined,
+      profile_type: normalizeFilterValue(filters.profileType) || undefined,
     })
     rows.value = (response.data.data as any[]) || []
     const currentIDs = new Set(
@@ -296,6 +303,18 @@ onMounted(() => {
             </SelectContent>
           </Select>
         </div>
+        <div class="w-full md:w-44">
+          <Select v-model="filters.profileType" @update:modelValue="handleSearch">
+            <SelectTrigger class="h-9 w-full">
+              <SelectValue :placeholder="t('admin.affiliatesAgents.typeAll')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{{ t('admin.affiliatesAgents.typeAll') }}</SelectItem>
+              <SelectItem :value="AFFILIATE_PROFILE_TYPE_STANDARD">{{ t('admin.affiliatesAgents.typeStandard') }}</SelectItem>
+              <SelectItem :value="AFFILIATE_PROFILE_TYPE_AGENT">{{ t('admin.affiliatesAgents.typeAgent') }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div class="flex-1"></div>
         <template v-if="selectedIds.length > 0">
           <Button
@@ -320,7 +339,7 @@ onMounted(() => {
     </div>
 
     <div class="rounded-xl border border-border bg-card overflow-x-auto">
-      <Table class="min-w-[1100px]">
+      <Table class="min-w-[1420px]">
         <TableHeader class="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
           <TableRow>
             <TableHead class="px-6 py-3">
@@ -330,6 +349,10 @@ onMounted(() => {
             <TableHead class="min-w-[160px] px-6 py-3">{{ t('admin.affiliatesUsers.table.user') }}</TableHead>
             <TableHead class="min-w-[140px] px-6 py-3">{{ t('admin.affiliatesUsers.table.code') }}</TableHead>
             <TableHead class="min-w-[120px] px-6 py-3">{{ t('admin.affiliatesUsers.table.type') }}</TableHead>
+            <TableHead class="px-6 py-3">{{ t('admin.affiliatesAgents.links') }}</TableHead>
+            <TableHead class="px-6 py-3">{{ t('admin.affiliatesAgents.registers') }}</TableHead>
+            <TableHead class="px-6 py-3">{{ t('admin.affiliatesAgents.saleAmount') }}</TableHead>
+            <TableHead class="px-6 py-3">{{ t('admin.affiliatesAgents.shareAmount') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.clicks') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.validOrders') }}</TableHead>
             <TableHead class="px-6 py-3">{{ t('admin.affiliatesUsers.table.conversionRate') }}</TableHead>
@@ -343,12 +366,12 @@ onMounted(() => {
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="14" class="p-0">
-              <TableSkeleton :columns="14" :rows="5" />
+            <TableCell :colspan="18" class="p-0">
+              <TableSkeleton :columns="18" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="rows.length === 0">
-            <TableCell colspan="14" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
+            <TableCell colspan="18" class="px-6 py-8 text-center text-muted-foreground">{{ t('admin.affiliatesUsers.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="item in rows" :key="item?.profile?.id || item?.id" class="hover:bg-muted/30">
             <TableCell class="px-6 py-4">
@@ -383,12 +406,16 @@ onMounted(() => {
               </span>
             </TableCell>
             <TableCell class="min-w-[120px] px-6 py-4 text-xs">
-              <template v-if="item?.profile?.profile_type === 'agent'">
-                <span class="inline-flex rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-violet-700">{{ t('admin.affiliatesUsers.agent.badge') }} {{ item.profile.profit_share_percent }}%</span>
+              <template v-if="item?.profile?.profile_type === AFFILIATE_PROFILE_TYPE_AGENT">
+                <span class="inline-flex whitespace-nowrap rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-violet-700">{{ t('admin.affiliatesUsers.agent.badge') }} {{ parseNumber(item.profile.profit_share_percent) }}%</span>
                 <Button size="sm" variant="outline" class="ml-2" @click="editAgentShare(item)">{{ t('admin.affiliatesUsers.agent.editShare') }}</Button>
               </template>
               <span v-else class="text-muted-foreground">{{ t('admin.affiliatesUsers.agent.standard') }}</span>
             </TableCell>
+            <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ item?.profile?.profile_type === AFFILIATE_PROFILE_TYPE_AGENT ? parseNumber(item?.link_count) : '-' }}</TableCell>
+            <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ item?.profile?.profile_type === AFFILIATE_PROFILE_TYPE_AGENT ? parseNumber(item?.register_count) : '-' }}</TableCell>
+            <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ item?.profile?.profile_type === AFFILIATE_PROFILE_TYPE_AGENT ? parseNumber(item?.sale_amount).toFixed(2) : '-' }}</TableCell>
+            <TableCell class="px-6 py-4 font-mono text-xs font-semibold text-foreground">{{ item?.profile?.profile_type === AFFILIATE_PROFILE_TYPE_AGENT ? parseNumber(item?.share_amount).toFixed(2) : '-' }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ClickCount', 'click_count') }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ pickStatNumber(item?.stats, 'ValidOrderCount', 'valid_order_count') }}</TableCell>
             <TableCell class="px-6 py-4 font-mono text-xs text-foreground">{{ conversionRateText(item?.stats) }}</TableCell>

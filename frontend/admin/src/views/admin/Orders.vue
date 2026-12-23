@@ -28,6 +28,7 @@ import { adminUrl } from '@/utils/adminBase'
 const loading = ref(true)
 const { refreshing, refreshList } = useListRefresh()
 const orders = ref<AdminOrder[]>([])
+const orderChannels = ref<Record<number, any[]>>({})
 const pagination = ref({
   page: 1,
   page_size: 20,
@@ -111,6 +112,7 @@ const fetchOrders = async (page = 1, options: ListFetchOptions = {}) => {
     orders.value.forEach((order) => {
       statusEdits[order.id] = order.status
     })
+    fetchOrderChannels()
   } catch (error) {
     if (!options.preserveRows) {
       orders.value = []
@@ -119,6 +121,19 @@ const fetchOrders = async (page = 1, options: ListFetchOptions = {}) => {
   } finally {
     if (!options.preserveRows) loading.value = false
   }
+}
+
+const fetchOrderChannels = async () => {
+  const ids = orders.value.map((o) => o.id).filter(Boolean)
+  if (!ids.length) { orderChannels.value = {}; return }
+  try {
+    const res: any = await adminAPI.getAffiliateOrderChannels(ids)
+    const map: Record<number, any[]> = {}
+    for (const ch of res?.data?.data || res?.data || []) {
+      ;(map[ch.order_id] ||= []).push(ch)
+    }
+    orderChannels.value = map
+  } catch { orderChannels.value = {} }
 }
 
 const fetchRefundConfig = async () => {
@@ -360,6 +375,7 @@ watch(
             <TableHead class="px-4 py-3 min-w-[140px]">{{ t('admin.orders.table.user') }}</TableHead>
             <TableHead class="px-4 py-3 hidden xl:table-cell">{{ t('admin.orders.table.ip') }}</TableHead>
             <TableHead class="px-4 py-3">{{ t('admin.orders.table.amount') }}</TableHead>
+            <TableHead class="px-4 py-3 min-w-[140px]">{{ t('admin.orders.table.channel') }}</TableHead>
             <TableHead class="px-4 py-3">{{ t('admin.orders.table.status') }}</TableHead>
             <TableHead class="px-4 py-3">{{ t('admin.orders.table.createdAt') }}</TableHead>
             <TableHead class="px-4 py-3">{{ t('admin.orders.table.updatedAt') }}</TableHead>
@@ -368,12 +384,12 @@ watch(
         </TableHeader>
         <TableBody class="divide-y divide-border">
           <TableRow v-if="loading">
-            <TableCell :colspan="10" class="p-0">
-              <TableSkeleton :columns="10" :rows="5" />
+            <TableCell :colspan="11" class="p-0">
+              <TableSkeleton :columns="11" :rows="5" />
             </TableCell>
           </TableRow>
           <TableRow v-else-if="orders.length === 0">
-            <TableCell colspan="10" class="px-4 py-8 text-center text-muted-foreground">{{ t('admin.orders.empty') }}</TableCell>
+            <TableCell colspan="11" class="px-4 py-8 text-center text-muted-foreground">{{ t('admin.orders.empty') }}</TableCell>
           </TableRow>
           <TableRow v-for="order in orders" :key="order.id" class="hover:bg-muted/30">
             <TableCell class="px-4 py-3">
@@ -413,6 +429,18 @@ watch(
             </TableCell>
             <TableCell class="px-4 py-3 text-xs text-muted-foreground hidden xl:table-cell">{{ order.client_ip || '-' }}</TableCell>
             <TableCell class="px-4 py-3 font-mono text-xs text-foreground">{{ formatMoney(order.total_amount, order.currency) }}</TableCell>
+            <TableCell class="min-w-[140px] px-4 py-3 text-xs">
+              <div v-if="orderChannels[order.id]?.length" class="space-y-1">
+                <div v-for="(ch, i) in orderChannels[order.id]" :key="i">
+                  <span class="inline-flex rounded-full border px-1.5 py-0.5 text-[11px] font-medium" :class="ch.level === 2 ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-emerald-300 bg-emerald-50 text-emerald-700'">
+                    {{ ch.level === 2 ? t('admin.orders.channelLevel2') : t('admin.orders.channelLevel1') }}
+                  </span>
+                  <span class="ml-1 font-medium text-foreground">{{ ch.agent_name }}</span>
+                  <div class="text-muted-foreground">{{ ch.link_name }}<span v-if="ch.link_code"> · {{ ch.link_code }}</span><span v-if="ch.source_name"> · {{ t('admin.orders.channelVia') }} {{ ch.source_name }}</span></div>
+                </div>
+              </div>
+              <span v-else class="text-muted-foreground">{{ t('admin.orders.channelDirect') }}</span>
+            </TableCell>
             <TableCell class="px-4 py-3">
               <span class="inline-flex rounded-full border px-2 py-0.5 text-xs" :class="statusClass(order.status)">
                 {{ statusLabel(order.status) }}

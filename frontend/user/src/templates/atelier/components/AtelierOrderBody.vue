@@ -131,20 +131,11 @@
                   {{ child.fulfillment.payload }}
                 </div>
               </div>
-              <div
-                v-else-if="fulfillmentDeliveryLines(child.fulfillment).length"
-                class="space-y-1 break-all rounded-[12px] border bg-card p-3.5 font-mono text-xs text-foreground"
-              >
-                <div v-for="(line, index) in fulfillmentDeliveryLines(child.fulfillment)" :key="`at-child-f-${child.id}-${index}`">
-                  {{ line }}
-                </div>
-              </div>
-              <div
-                v-else-if="child.fulfillment.payload"
-                class="break-all whitespace-pre-wrap rounded-[12px] border bg-card p-3.5 font-mono text-xs text-foreground"
-              >
-                {{ child.fulfillment.payload }}
-              </div>
+              <FulfillmentCodeBlock
+                v-else-if="fulfillmentDeliveryLines(child.fulfillment).length || child.fulfillment.payload"
+                :lines="fulfillmentDeliveryLines(child.fulfillment)"
+                :payload="child.fulfillment.payload"
+              />
               <div v-if="child.fulfillment.status === 'delivered' && instructionBlocks(child.items).length" class="mt-3 space-y-2.5">
                 <div
                   v-for="(block, bi) in instructionBlocks(child.items)"
@@ -209,20 +200,12 @@
           {{ order.fulfillment.payload }}
         </div>
       </div>
-      <div
-        v-else-if="fulfillmentDeliveryLines(order.fulfillment).length"
-        class="mt-3.5 space-y-1 break-all rounded-[14px] border bg-background p-4 font-mono text-xs text-foreground"
-      >
-        <div v-for="(line, index) in fulfillmentDeliveryLines(order.fulfillment)" :key="`at-order-f-${index}`">
-          {{ line }}
-        </div>
-      </div>
-      <div
-        v-else
-        class="mt-3.5 break-all whitespace-pre-wrap rounded-[14px] border bg-background p-4 font-mono text-xs text-foreground"
-      >
-        {{ order.fulfillment.payload }}
-      </div>
+      <FulfillmentCodeBlock
+        v-else-if="fulfillmentDeliveryLines(order.fulfillment).length || order.fulfillment.payload"
+        class="mt-3.5"
+        :lines="fulfillmentDeliveryLines(order.fulfillment)"
+        :payload="order.fulfillment.payload"
+      />
 
       <div v-if="order.fulfillment.status === 'delivered' && instructionBlocks(order.items).length" class="mt-4 space-y-3">
         <div v-for="(block, bi) in instructionBlocks(order.items)" :key="`at-order-inst-${bi}`" class="rounded-[14px] border bg-background p-4">
@@ -406,6 +389,7 @@ import { Badge, type BadgeVariants } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import SmartImage from '../../../components/SmartImage.vue'
+import FulfillmentCodeBlock from '../../../components/FulfillmentCodeBlock.vue'
 
 withDefaults(defineProps<{
   order: any

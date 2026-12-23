@@ -267,10 +267,17 @@ func (r *Store) ListCommissions(filter affiliatecontract.CommissionListFilter) (
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_commissions.status = ?", status)
 	}
-	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
+	keyword := strings.TrimSpace(filter.Keyword)
+	profileType := strings.TrimSpace(filter.ProfileType)
+	if keyword != "" || profileType != "" {
+		query = query.Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_commissions.affiliate_profile_id")
+	}
+	if profileType != "" {
+		query = query.Where("ap.profile_type = ?", profileType)
+	}
+	if keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.
-			Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_commissions.affiliate_profile_id").
 			Joins("LEFT JOIN users u ON u.id = ap.user_id").
 			Where("(u.email LIKE ? OR u.display_name LIKE ? OR ap.affiliate_code LIKE ?)", like, like, like)
 	}
@@ -305,6 +312,21 @@ func (r *Store) ListCommissionsByOrder(orderID uint, statuses []string) ([]affil
 	}
 	var rows []affiliatedomain.Commission
 	if err := query.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// ListCommissionsByOrderIDs 批量按订单查询佣金（后台订单渠道列），含推广档案与用户。
+func (r *Store) ListCommissionsByOrderIDs(orderIDs []uint) ([]affiliatedomain.Commission, error) {
+	if len(orderIDs) == 0 {
+		return []affiliatedomain.Commission{}, nil
+	}
+	var rows []affiliatedomain.Commission
+	err := r.db.Preload("AffiliateProfile.User").
+		Where("order_id IN ? AND deleted_at IS NULL", orderIDs).
+		Order("id asc").Find(&rows).Error
+	if err != nil {
 		return nil, err
 	}
 	return rows, nil
@@ -478,10 +500,17 @@ func (r *Store) ListWithdraws(filter affiliatecontract.WithdrawListFilter) ([]af
 	if status := strings.TrimSpace(filter.Status); status != "" {
 		query = query.Where("affiliate_withdraw_requests.status = ?", status)
 	}
-	if keyword := strings.TrimSpace(filter.Keyword); keyword != "" {
+	keyword := strings.TrimSpace(filter.Keyword)
+	profileType := strings.TrimSpace(filter.ProfileType)
+	if keyword != "" || profileType != "" {
+		query = query.Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_withdraw_requests.affiliate_profile_id")
+	}
+	if profileType != "" {
+		query = query.Where("ap.profile_type = ?", profileType)
+	}
+	if keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.
-			Joins("LEFT JOIN affiliate_profiles ap ON ap.id = affiliate_withdraw_requests.affiliate_profile_id").
 			Joins("LEFT JOIN users u ON u.id = ap.user_id").
 			Where("(u.email LIKE ? OR u.display_name LIKE ? OR ap.affiliate_code LIKE ? OR affiliate_withdraw_requests.account LIKE ?)",
 				like, like, like, like)

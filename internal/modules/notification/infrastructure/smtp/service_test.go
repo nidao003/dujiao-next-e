@@ -544,14 +544,14 @@ func TestIsSMTPAlreadyClosedError(t *testing.T) {
 
 func TestBuildHTMLEmailBrandThemesAndHighlight(t *testing.T) {
 	duck := buildHTMLEmail("充鸭鸭 - 注册验证码", "您的验证码是：123456\n\n该验证码用于 注册，请勿泄露。\n\n站点：充鸭鸭\n网址：https://cyy.app",
-		mailbrand.Brand{SiteName: "充鸭鸭", SiteURL: "https://cyy.app"}, "123456")
+		mailbrand.Brand{SiteName: "充鸭鸭", SiteURL: "https://cyy.app"}, "123456", mailDelivery{})
 	for _, want := range []string{"🦆", "充鸭鸭", "cyy.app", "#2563eb", "letter-spacing:12px", "123456", "请勿泄露"} {
 		if !strings.Contains(duck, want) {
 			t.Fatalf("duck html missing %q", want)
 		}
 	}
 	cat := buildHTMLEmail("订单状态更新：已交付", "订单号：DJ-1\n状态：已交付\n金额：136.00 CNY\n\n交付内容：\nCODE-A\nCODE-B\n\n感谢您的购买。",
-		mailbrand.Brand{SiteName: "订订猫", SiteURL: "https://sub.tyforge.com"}, "")
+		mailbrand.Brand{SiteName: "订订猫", SiteURL: "https://sub.tyforge.com"}, "", mailDelivery{Label: "交付内容", Hint: "点按或长按上方内容可全选复制，请勿泄露给他人。", Content: "CODE-A\nCODE-B"})
 	for _, want := range []string{"🐱", "订订猫", "#059669", "DJ-1", "CODE-A"} {
 		if !strings.Contains(cat, want) {
 			t.Fatalf("cat html missing %q", want)
@@ -561,9 +561,63 @@ func TestBuildHTMLEmailBrandThemesAndHighlight(t *testing.T) {
 		t.Fatalf("cat html should not use duck blue")
 	}
 	// 正文中的 HTML 必须转义，不能注入
-	evil := buildHTMLEmail("t", "<script>alert(1)</script>", mailbrand.Brand{SiteName: "充鸭鸭"}, "")
+	evil := buildHTMLEmail("t", "<script>alert(1)</script>", mailbrand.Brand{SiteName: "充鸭鸭"}, "", mailDelivery{})
 	if strings.Contains(evil, "<script>") {
 		t.Fatalf("html body not escaped")
+	}
+}
+
+func TestBuildHTMLEmailDeliveryCardLargeBoldSeparate(t *testing.T) {
+	code := "ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ12"
+	body := "订单号：DJ-2\n状态：已交付\n金额：136.00 CNY\n\n交付内容：\n" + code + "\n\n使用说明：\n到兑换页粘贴使用。\n\n感谢您的购买。"
+	htmlBody := buildHTMLEmail("订单状态更新：已交付", body,
+		mailbrand.Brand{SiteName: "充鸭鸭", SiteURL: "https://cyy.app"}, "",
+		mailDelivery{Label: "交付内容", Hint: "点按或长按上方内容可全选复制，请勿泄露给他人。", Content: code})
+	// 大字加粗、独立成块、全选复制
+	for _, want := range []string{"font-size:20px", "font-weight:800", "user-select:all", "交付内容", "全选复制", "DJ-2", "到兑换页粘贴使用"} {
+		if !strings.Contains(htmlBody, want) {
+			t.Fatalf("delivery html missing %q", want)
+		}
+	}
+	// 兑换码只出现一次（大字卡），正文里不再有小字版，空标签行不残留
+	if got := strings.Count(htmlBody, code); got != 1 {
+		t.Fatalf("code should appear exactly once, got %d", got)
+	}
+	if strings.Contains(htmlBody, "交付内容：") {
+		t.Fatalf("empty delivery label line should be dropped")
+	}
+	// 多个兑换码逐行独立成块；子订单分组头不放大
+	multi := buildHTMLEmail("订单状态更新：已交付", "交付内容：\n[DJ-CHILD-01]\nCODE-A\n\n[DJ-CHILD-02]\nCODE-B",
+		mailbrand.Brand{SiteName: "订订猫", SiteURL: "https://sub.tyforge.com"}, "",
+		mailDelivery{Label: "交付内容", Content: "[DJ-CHILD-01]\nCODE-A\n\n[DJ-CHILD-02]\nCODE-B"})
+	if got := strings.Count(multi, "font-size:20px;font-weight:800"); got != 2 {
+		t.Fatalf("each code line should be its own large block, got %d", got)
+	}
+	if strings.Count(multi, "CODE-A") != 1 || strings.Count(multi, "CODE-B") != 1 {
+		t.Fatalf("multi codes should appear exactly once each")
+	}
+	// 交付内容里的 HTML 必须转义
+	evil := buildHTMLEmail("t", "交付内容：\n<script>alert(1)</script>",
+		mailbrand.Brand{SiteName: "充鸭鸭"}, "",
+		mailDelivery{Label: "交付内容", Content: "<script>alert(1)</script>"})
+	if strings.Contains(evil, "<script>") {
+		t.Fatalf("delivery content not escaped")
+	}
+}
+
+func TestOrderMailDeliveryOnlyForDelivered(t *testing.T) {
+	base := notificationcontract.OrderStatusEmailInput{FulfillmentInfo: "CODE-A"}
+	for _, status := range []string{"delivered", "completed"} {
+		base.Status = status
+		if got := orderMailDelivery(base, i18n.LocaleZH); got.Content != "CODE-A" || got.Label == "" || got.Hint == "" {
+			t.Fatalf("status %s should carry delivery card, got %+v", status, got)
+		}
+	}
+	for _, status := range []string{"paid", "refunded", "partially_refunded", ""} {
+		base.Status = status
+		if got := orderMailDelivery(base, i18n.LocaleZH); got.Content != "" {
+			t.Fatalf("status %q must not show delivery code, got %+v", status, got)
+		}
 	}
 }
 

@@ -14,6 +14,14 @@ import (
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
 )
 
+// 上游钱包余额不足的等待上限与最小重试间隔：充值多为人工操作，给足约 48 小时
+// 窗口（576 次 × 至少 5 分钟），到账后下一次重试自动成单；超限转 rejected
+// 并告警人工。间隔取连接重试配置与最小间隔的较大者，避免高频打上游。
+const (
+	waitingBalanceMaxRetries = 576
+	waitingBalanceMinDelay   = 5 * time.Minute
+)
+
 // SubmitToUpstream Worker 调用：向上游站点提交采购单
 func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	procOrder, err := s.procRepo.GetByID(procurementOrderID)
@@ -24,8 +32,10 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		return procurementcontract.ErrNotFound
 	}
 
-	// 校验状态
-	if procOrder.Status != "pending" && procOrder.Status != "failed" {
+	// 校验状态（waiting_balance 为余额不足等待充值，非终态，可重新提交）
+	if procOrder.Status != constants.ProcurementStatusPending &&
+		procOrder.Status != constants.ProcurementStatusFailed &&
+		procOrder.Status != constants.ProcurementStatusWaitingBalance {
 		return procurementcontract.ErrStatusInvalid
 	}
 
@@ -61,6 +71,92 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	}
 	item := localOrder.Items[0]
 
+	// acceptUpstreamOrder 把已在上游成单的采购单推进到 accepted 并入队轮询。
+	// 下单成功、上游已有活单（重投前核实 / 失败响应带活单）三路共用。
+	acceptUpstreamOrder := func(upstreamOrderID uint, upstreamOrderNo, amount, currency string) (bool, error) {
+		now := time.Now()
+		upstreamFields := map[string]interface{}{
+			"upstream_order_id": upstreamOrderID,
+			"upstream_order_no": upstreamOrderNo,
+			"updated_at":        now,
+		}
+		// 金额/币别为空时不写：空串落进 decimal 列会让后续读取扫描失败
+		if strings.TrimSpace(amount) != "" {
+			upstreamFields["upstream_amount"] = amount
+		}
+		if strings.TrimSpace(currency) != "" {
+			upstreamFields["upstream_currency"] = currency
+		}
+		updates := maps.Clone(upstreamFields)
+		updates["error_message"] = ""
+		updates["retry_count"] = 0
+		accepted, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusAccepted, updates)
+		if err != nil {
+			return false, fmt.Errorf("update procurement status: %w", err)
+		}
+		if !accepted {
+			return false, s.recordUpstreamOrderAfterStatusChanged(procOrder.ID, upstreamOrderNo, upstreamFields)
+		}
+		logger.Infow("procurement_order_accepted",
+			"procurement_order_id", procOrder.ID,
+			"upstream_order_id", upstreamOrderID,
+			"upstream_order_no", upstreamOrderNo,
+		)
+		// 更新本地订单状态为 fulfilling（并发窗口说明见原成功路径注释：
+		// 回调恰好落在两步之间时仍可能回退为 fulfilling，窗口仅两条语句）。
+		_ = s.orderRepo.UpdateStatus(localOrder.ID, constants.OrderStatusFulfilling, map[string]interface{}{
+			"updated_at": now,
+		})
+		// 入队轮询任务（30s 延迟，作为回调的 fallback）
+		if s.queue != nil {
+			_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)
+		}
+		return true, nil
+	}
+
+	// 重投前幂等核实：采购单已记录上游订单号（余额不足时上游建单后自动取消
+	// 的单号，或响应丢失的活单）时，先查上游订单状态再决定是否重新下单。
+	// 上游下单本身以 downstream_order_no + trace_id 为幂等键（同键重复提交
+	// 返回已有单、已取消旧单允许同号重下），这里再加一层显式核实防双扣：
+	// 活单直接接管轮询，绝不新建第二单；查不到状态时宁可重试也不盲目下单。
+	if procOrder.UpstreamOrderID != 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		detail, err := connection.GetOrder(ctx, procOrder.UpstreamOrderID)
+		cancel()
+		if err != nil {
+			return s.handleSubmitFailure(procOrder, connection,
+				fmt.Sprintf("verify existing upstream order failed: %v", err), true,
+				procOrder.Status == constants.ProcurementStatusWaitingBalance, nil)
+		}
+		upstreamOrderID := detail.OrderID
+		if upstreamOrderID == 0 {
+			upstreamOrderID = procOrder.UpstreamOrderID
+		}
+		upstreamOrderNo := detail.OrderNo
+		if upstreamOrderNo == "" {
+			upstreamOrderNo = procOrder.UpstreamOrderNo
+		}
+		switch strings.ToLower(strings.TrimSpace(detail.Status)) {
+		case "canceled", "cancelled", "refunded":
+			// 上游旧单已取消/已退款，不会再扣款，继续用同一幂等键重新下单
+		case "delivered", "completed", "fulfilled":
+			accepted, err := acceptUpstreamOrder(upstreamOrderID, upstreamOrderNo, detail.Amount, detail.Currency)
+			if err != nil || !accepted {
+				return err
+			}
+			// 轮询已入队；空交付被护栏拦下时轮询链仍在，错误照常返回
+			return s.HandleUpstreamCallback(procOrder.ID, "delivered", detail.Fulfillment)
+		case "paid", "fulfilling", "pending_payment", "partially_delivered",
+			"partially_refunded", "accepted", "submitted", "processing":
+			_, err := acceptUpstreamOrder(upstreamOrderID, upstreamOrderNo, detail.Amount, detail.Currency)
+			return err
+		default:
+			return s.handleSubmitFailure(procOrder, connection,
+				fmt.Sprintf("existing upstream order %d in unknown status %q; not resubmitting", procOrder.UpstreamOrderID, detail.Status),
+				true, procOrder.Status == constants.ProcurementStatusWaitingBalance, nil)
+		}
+	}
+
 	// 查找 SKU 映射
 	upstreamSKUID, found, err := s.skuMapRepo.FindUpstreamSKUID(item.SKUID)
 	if err != nil {
@@ -91,57 +187,49 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 
 	resp, err := connection.CreateOrder(ctx, req)
 	if err != nil {
-		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true)
+		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true,
+			procOrder.Status == constants.ProcurementStatusWaitingBalance, nil)
 	}
 
 	if !resp.OK {
-		retryable := isRetryableErrorCode(resp.ErrorCode)
 		errMsg := resp.ErrorMessage
 		if errMsg == "" {
 			errMsg = resp.ErrorCode
 		}
-		return s.handleSubmitFailure(procOrder, connection, errMsg, retryable)
+		// 余额不足两形态：建单前校验失败（402 insufficient_balance，无上游单号）
+		// 与建单后钱包扣款失败（ok=false payment_failed，带已自动取消的上游单号）。
+		// 两者都进 waiting_balance 等待充值后自动重试，不再直接 rejected 终态。
+		code := strings.ToLower(strings.TrimSpace(resp.ErrorCode))
+		waitingBalance := code == "insufficient_balance" || code == "payment_failed"
+		// 失败响应带上游单号时一并落库：重投前靠它核实上游状态防双扣，也便于对账
+		var extra map[string]interface{}
+		if resp.OrderID != 0 {
+			extra = map[string]interface{}{
+				"upstream_order_id": resp.OrderID,
+				"upstream_order_no": resp.OrderNo,
+			}
+			if strings.TrimSpace(resp.Amount) != "" {
+				extra["upstream_amount"] = resp.Amount
+			}
+			if strings.TrimSpace(resp.Currency) != "" {
+				extra["upstream_currency"] = resp.Currency
+			}
+			// 失败响应却带活单（已付款/已交付）：上游其实已成单，直接接管轮询，
+			// 绝不重新下单造成重复采购/重复扣款
+			switch strings.ToLower(strings.TrimSpace(resp.Status)) {
+			case "paid", "fulfilling", "pending_payment", "partially_delivered",
+				"partially_refunded", "accepted", "submitted", "processing",
+				"delivered", "completed", "fulfilled":
+				_, err := acceptUpstreamOrder(resp.OrderID, resp.OrderNo, resp.Amount, resp.Currency)
+				return err
+			}
+		}
+		return s.handleSubmitFailure(procOrder, connection, errMsg, isRetryableErrorCode(resp.ErrorCode), waitingBalance, extra)
 	}
 
 	// 成功：更新状态，重置 retry_count 用于轮询阶段
-	now := time.Now()
-	upstreamFields := map[string]interface{}{
-		"upstream_order_id": resp.OrderID,
-		"upstream_order_no": resp.OrderNo,
-		"upstream_amount":   resp.Amount,
-		"upstream_currency": resp.Currency,
-		"updated_at":        now,
-	}
-	updates := maps.Clone(upstreamFields)
-	updates["error_message"] = ""
-	updates["retry_count"] = 0
-	accepted, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusAccepted, updates)
-	if err != nil {
-		return fmt.Errorf("update procurement status: %w", err)
-	}
-	if !accepted {
-		return s.recordUpstreamOrderAfterStatusChanged(procOrder.ID, resp.OrderNo, upstreamFields)
-	}
-
-	logger.Infow("procurement_order_accepted",
-		"procurement_order_id", procOrder.ID,
-		"upstream_order_id", resp.OrderID,
-		"upstream_order_no", resp.OrderNo,
-	)
-
-	// 更新本地订单状态为 fulfilling。
-	// shortcut: 本地订单写入不做比较后再写，回调恰好落在上一步与这一步之间时仍可能回退为 fulfilling；
-	// 窗口仅两条语句，需要时给订单仓储加带前置状态的更新。
-	_ = s.orderRepo.UpdateStatus(localOrder.ID, constants.OrderStatusFulfilling, map[string]interface{}{
-		"updated_at": now,
-	})
-
-	// 入队轮询任务（30s 延迟，作为回调的 fallback）
-	if s.queue != nil {
-		_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)
-	}
-
-	return nil
+	_, err = acceptUpstreamOrder(resp.OrderID, resp.OrderNo, resp.Amount, resp.Currency)
+	return err
 }
 
 // markProcurementError 记录错误信息但不改变状态（用于瞬态错误，asynq 可重试）
@@ -233,11 +321,63 @@ func (s *Service) notifyProcurementFailure(procOrder *procurementdomain.Order, e
 	_ = s.notifications.NotifyFailure(procOrder, errMsg)
 }
 
-// handleSubmitFailure 处理提交失败
-func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool) error {
+// handleSubmitFailure 处理提交失败。waitingBalance 为真时（上游钱包余额不足）
+// 进 waiting_balance 等待态：带上限与退避自动重试，充值到账后下一次重试
+// 自动成单交付；超限才 rejected 并告警人工。extra 为失败响应携带的需落库
+// 字段（如已取消的上游单号），各分支一并写入。
+func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool, waitingBalance bool, extra map[string]interface{}) error {
 	now := time.Now()
 
-	if retryable && procOrder.RetryCount < connection.RetryMax() {
+	if waitingBalance && procOrder.RetryCount < waitingBalanceMaxRetries {
+		intervals := parseRetryIntervals(connection.RetryIntervals())
+		idx := procOrder.RetryCount
+		if idx >= len(intervals) {
+			idx = len(intervals) - 1
+		}
+		delay := intervals[idx]
+		if delay < waitingBalanceMinDelay {
+			delay = waitingBalanceMinDelay
+		}
+		nextRetry := now.Add(delay)
+
+		updates := map[string]interface{}{
+			"retry_count":   procOrder.RetryCount + 1,
+			"next_retry_at": &nextRetry,
+			"error_message": errMsg,
+			"updated_at":    now,
+		}
+		maps.Copy(updates, extra)
+		waiting, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusWaitingBalance, updates)
+		if err != nil {
+			return fmt.Errorf("update procurement status (waiting_balance): %w", err)
+		}
+		if !waiting {
+			return nil
+		}
+
+		logger.Warnw("procurement_waiting_balance",
+			"procurement_order_id", procOrder.ID,
+			"retry_count", procOrder.RetryCount+1,
+			"next_retry_at", nextRetry,
+			"error", errMsg,
+		)
+
+		// 首次进入等待态才告警（文案与实际行为一致：充值到账后自动续跑，
+		// 无需人工重触发）；后续重试不重复告警防刷屏，超限 rejected 时再告警。
+		if procOrder.Status != constants.ProcurementStatusWaitingBalance {
+			s.notifyProcurementFailure(procOrder, fmt.Sprintf(
+				"upstream wallet balance insufficient (%s); procurement waiting for top-up and will retry automatically", errMsg))
+		}
+
+		if s.queue != nil {
+			if err := s.queue.EnqueueSubmit(procOrder.ID, delay); err != nil {
+				logger.Warnw("procurement_enqueue_retry_failed", "procurement_order_id", procOrder.ID, "error", err)
+			}
+		}
+		return nil
+	}
+
+	if !waitingBalance && retryable && procOrder.RetryCount < connection.RetryMax() {
 		intervals := parseRetryIntervals(connection.RetryIntervals())
 		idx := procOrder.RetryCount
 		if idx >= len(intervals) {
@@ -252,6 +392,7 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 			"error_message": errMsg,
 			"updated_at":    now,
 		}
+		maps.Copy(updates, extra)
 		failed, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusFailed, updates)
 		if err != nil {
 			return fmt.Errorf("update procurement status (failed): %w", err)
@@ -277,11 +418,15 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 		return nil
 	}
 
-	// 不可重试或已达上限：拒绝
+	// 不可重试或已达上限：拒绝。余额等待超限的文案写明需人工介入。
+	if waitingBalance {
+		errMsg = fmt.Sprintf("upstream balance still insufficient after waiting window; manual intervention required: %s", errMsg)
+	}
 	updates := map[string]interface{}{
 		"error_message": errMsg,
 		"updated_at":    now,
 	}
+	maps.Copy(updates, extra)
 	rejected, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusRejected, updates)
 	if err != nil {
 		return fmt.Errorf("update procurement status (rejected): %w", err)
@@ -301,11 +446,11 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 	return fmt.Errorf("procurement rejected: %s", errMsg)
 }
 
-// isRetryableErrorCode 判断上游错误码是否可重试
+// isRetryableErrorCode 判断上游错误码是否可重试。余额不足两码
+// （insufficient_balance / payment_failed）不在此列：它们走 waiting_balance
+// 等待充值自动重试，见 handleSubmitFailure。
 func isRetryableErrorCode(code string) bool {
 	nonRetryable := map[string]bool{
-		"insufficient_balance": true,
-		"payment_failed":       true,
 		"product_unavailable":  true,
 		"sku_unavailable":      true,
 		"invalid_request":      true,

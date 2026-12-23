@@ -28,6 +28,8 @@ const authStore = useAdminAuthStore()
 
 const overview = ref<AdminResellerOperationsOverview | null>(null)
 const finance = ref<AdminResellerOperationsFinance | null>(null)
+const agentSummary = ref<Record<string, number> | null>(null)
+const loadingAgents = ref(false)
 const loadingOverview = ref(false)
 const loadingFinance = ref(false)
 const pageError = ref('')
@@ -120,11 +122,54 @@ const loadFinance = async () => {
   }
 }
 
+// 大代理汇总：复用大代理列表接口（page_size=100）前端汇总，与分销用户页口径一致。
+const loadAgentSummary = async () => {
+  loadingAgents.value = true
+  try {
+    const response: any = await adminAPI.getAffiliateAgents({ page: 1, page_size: 100 })
+    const rows: any[] = response?.data?.data || []
+    const sum = (key: string) => rows.reduce((acc, row) => acc + Number(row?.[key] || 0), 0)
+    agentSummary.value = {
+      agent_count: Number(response?.data?.pagination?.total ?? rows.length),
+      link_count: sum('link_count'),
+      click_count: sum('click_count'),
+      register_count: sum('register_count'),
+      order_count: sum('order_count'),
+      sale_amount: sum('sale_amount'),
+      share_amount: sum('share_amount'),
+      pending_commission: sum('pending_commission'),
+      available_commission: sum('available_commission'),
+    }
+  } catch {
+    agentSummary.value = null
+  } finally {
+    loadingAgents.value = false
+  }
+}
+
+const agentKpis = computed(() => {
+  const row = agentSummary.value
+  const count = (v?: number) => (loadingAgents.value ? '-' : (v ?? 0))
+  const amount = (v?: number) => (loadingAgents.value ? '-' : money((v ?? 0).toFixed(2)))
+  return [
+    { label: t('admin.affiliatesAgents.agentCount'), value: count(row?.agent_count) },
+    { label: t('admin.affiliatesAgents.links'), value: count(row?.link_count) },
+    { label: t('admin.affiliatesAgents.clicks'), value: count(row?.click_count) },
+    { label: t('admin.affiliatesAgents.registers'), value: count(row?.register_count) },
+    { label: t('admin.affiliatesAgents.orders'), value: count(row?.order_count) },
+    { label: t('admin.affiliatesAgents.saleAmount'), value: amount(row?.sale_amount) },
+    { label: t('admin.affiliatesAgents.shareAmount'), value: amount(row?.share_amount) },
+    { label: t('admin.affiliatesAgents.pending'), value: amount(row?.pending_commission) },
+    { label: t('admin.affiliatesAgents.available'), value: amount(row?.available_commission) },
+  ]
+})
+
 const loadAll = async () => {
   if (!ensureCustomRange()) return
   pageError.value = ''
   await loadOverview()
   await loadFinance()
+  await loadAgentSummary()
 }
 
 const alertLabel = (item: AdminResellerOperationsAlert) =>
@@ -206,6 +251,23 @@ onMounted(() => {
           </CardHeader>
           <CardContent>
             <div class="font-mono text-2xl font-semibold">{{ loadingOverview ? '-' : item.value }}</div>
+          </CardContent>
+        </Card>
+      </div>
+    </section>
+
+    <section class="space-y-3">
+      <div class="flex items-center gap-2">
+        <h2 class="text-base font-semibold">{{ t('admin.affiliatesAgents.overviewTitle') }}</h2>
+        <span class="inline-flex rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs text-violet-700">{{ t('admin.affiliatesAgents.typeAgent') }}</span>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Card v-for="item in agentKpis" :key="item.label" class="rounded-lg">
+          <CardHeader class="pb-2">
+            <CardTitle class="text-xs font-medium text-muted-foreground">{{ item.label }}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div class="font-mono text-2xl font-semibold">{{ item.value }}</div>
           </CardContent>
         </Card>
       </div>

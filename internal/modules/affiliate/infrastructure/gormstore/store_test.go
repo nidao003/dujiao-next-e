@@ -179,3 +179,80 @@ func TestStoreWithinTransactionRollsBack(t *testing.T) {
 		t.Fatalf("transaction committed %d profile rows", count)
 	}
 }
+
+func TestStoreListByProfileType(t *testing.T) {
+	store, db := openTestStore(t)
+	mkUser := func(email string) *userdomain.User {
+		user := &userdomain.User{Email: email, PasswordHash: "x", Status: constants.UserStatusActive}
+		if err := db.Create(user).Error; err != nil {
+			t.Fatalf("create user: %v", err)
+		}
+		return user
+	}
+	standard := createTestProfile(t, store, mkUser("standard@example.com").ID, "AFFSTD")
+	if err := db.Model(standard).Update("profile_type", constants.AffiliateProfileTypeStandard).Error; err != nil {
+		t.Fatalf("set standard type: %v", err)
+	}
+	agent := createTestProfile(t, store, mkUser("agent@example.com").ID, "AFFAGENT")
+	if err := db.Model(agent).Updates(map[string]interface{}{
+		"profile_type":         constants.AffiliateProfileTypeAgent,
+		"profit_share_percent": decimal.NewFromInt(50),
+	}).Error; err != nil {
+		t.Fatalf("set agent type: %v", err)
+	}
+	for i, profile := range []*affiliatedomain.Profile{standard, agent} {
+		if err := store.CreateCommission(&affiliatedomain.Commission{
+			AffiliateProfileID: profile.ID, OrderID: uint(100 + i),
+			CommissionType:   constants.AffiliateCommissionTypeOrder,
+			CommissionAmount: money.FromDecimal(decimal.NewFromInt(10)),
+			Status:           constants.AffiliateCommissionStatusAvailable,
+		}); err != nil {
+			t.Fatalf("create commission: %v", err)
+		}
+		if err := store.CreateWithdraw(&affiliatedomain.WithdrawRequest{
+			AffiliateProfileID: profile.ID,
+			Amount:             money.FromDecimal(decimal.NewFromInt(5)),
+			Channel:            "usdt", Account: "T-address",
+			Status: constants.AffiliateWithdrawStatusPendingReview,
+		}); err != nil {
+			t.Fatalf("create withdraw: %v", err)
+		}
+	}
+
+	// 类型单独过滤
+	rows, total, err := store.ListCommissions(affiliatecontract.CommissionListFilter{
+		Page: 1, PageSize: 20, ProfileType: constants.AffiliateProfileTypeAgent,
+	})
+	if err != nil || total != 1 || len(rows) != 1 || rows[0].AffiliateProfileID != agent.ID {
+		t.Fatalf("agent commissions: total=%d rows=%+v err=%v", total, rows, err)
+	}
+	if rows[0].AffiliateProfile.ProfileType != constants.AffiliateProfileTypeAgent {
+		t.Fatalf("profile_type not preloaded: %+v", rows[0].AffiliateProfile)
+	}
+	// 类型 + keyword 组合（join 只加一次，不应报别名冲突）
+	rows, total, err = store.ListCommissions(affiliatecontract.CommissionListFilter{
+		Page: 1, PageSize: 20, ProfileType: constants.AffiliateProfileTypeAgent, Keyword: "agent@example.com",
+	})
+	if err != nil || total != 1 || len(rows) != 1 {
+		t.Fatalf("agent commissions with keyword: total=%d rows=%d err=%v", total, len(rows), err)
+	}
+	rows, total, err = store.ListCommissions(affiliatecontract.CommissionListFilter{
+		Page: 1, PageSize: 20, ProfileType: constants.AffiliateProfileTypeStandard, Keyword: "agent@example.com",
+	})
+	if err != nil || total != 0 || len(rows) != 0 {
+		t.Fatalf("standard commissions with agent keyword: total=%d rows=%d err=%v", total, len(rows), err)
+	}
+
+	withdraws, total, err := store.ListWithdraws(affiliatecontract.WithdrawListFilter{
+		Page: 1, PageSize: 20, ProfileType: constants.AffiliateProfileTypeAgent, Keyword: "agent@example.com",
+	})
+	if err != nil || total != 1 || len(withdraws) != 1 || withdraws[0].AffiliateProfileID != agent.ID {
+		t.Fatalf("agent withdraws with keyword: total=%d rows=%+v err=%v", total, withdraws, err)
+	}
+	withdraws, total, err = store.ListWithdraws(affiliatecontract.WithdrawListFilter{
+		Page: 1, PageSize: 20, ProfileType: constants.AffiliateProfileTypeStandard,
+	})
+	if err != nil || total != 1 || len(withdraws) != 1 || withdraws[0].AffiliateProfileID != standard.ID {
+		t.Fatalf("standard withdraws: total=%d rows=%+v err=%v", total, withdraws, err)
+	}
+}

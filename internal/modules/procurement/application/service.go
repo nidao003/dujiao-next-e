@@ -1,6 +1,10 @@
 package application
 
-import procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
+import (
+	"sync"
+
+	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
+)
 
 type Options struct {
 	Repository         procurementcontract.Repository
@@ -26,6 +30,9 @@ type Service struct {
 	downstreamCallback procurementcontract.DownstreamCallbackEnqueuer
 	botNotifier        procurementcontract.BotFulfillmentNotifier
 	notifications      procurementcontract.FailureNotifier
+	// alertLastSent 告警节流的进程内兜底（string -> time.Time）：缓存未启用时
+	// SetNX 恒返回 true，靠它避免轮询把同一告警刷屏；跨进程节流仍靠缓存。
+	alertLastSent sync.Map
 }
 
 var _ procurementcontract.UseCase = (*Service)(nil)
