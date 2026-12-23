@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSetupRouterDelegatesRouteDomains(t *testing.T) {
@@ -210,4 +211,63 @@ func readRouterSource(t *testing.T, path string) string {
 		t.Fatalf("read router source %s: %v", path, err)
 	}
 	return string(raw)
+}
+
+func seoTestCfg() map[string]interface{} {
+	return map[string]interface{}{
+		"brand": map[string]interface{}{"site_name": "订订猫", "site_url": "https://sub.example.com"},
+		"seo": map[string]interface{}{
+			"title":       map[string]interface{}{"zh-CN": "订订猫 · AI 订阅小店"},
+			"description": map[string]interface{}{"zh-CN": "站点通用描述"},
+		},
+	}
+}
+
+func TestBuildSeoSnippetProduct(t *testing.T) {
+	head, body := buildSeoSnippet(seoTestCfg(), "/products/chatgpt-plus-ph-cdk", &seoEntity{
+		Kind: "product", Title: "ChatGPT Plus 菲区卡充", Description: "菲区 Plus 订阅，自动交付",
+		Body: "正文摘要", Price: "136.00", Currency: "CNY",
+		Availability: "https://schema.org/InStock",
+		FAQ:          [][2]string{{"多少钱？", "售价 ¥136.00。"}},
+	})
+	for _, want := range []string{
+		"<title>ChatGPT Plus 菲区卡充 ¥136.00 - 订订猫</title>",
+		`property="og:type" content="product"`,
+		`"@type":"Product"`, `"price":"136.00"`, `"@type":"FAQPage"`,
+		`rel="canonical" href="https://sub.example.com/products/chatgpt-plus-ph-cdk"`,
+	} {
+		if !strings.Contains(head, want) {
+			t.Errorf("head missing %q\n%s", want, head)
+		}
+	}
+	if !strings.Contains(body, "<noscript>") || !strings.Contains(body, "售价：¥136.00") {
+		t.Errorf("body missing noscript price: %s", body)
+	}
+}
+
+func TestBuildSeoSnippetArticle(t *testing.T) {
+	pub := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	head, body := buildSeoSnippet(seoTestCfg(), "/blog/hello", &seoEntity{
+		Kind: "article", Title: "开通指南", Description: "摘要", Body: "正文", PublishedAt: &pub,
+	})
+	if !strings.Contains(head, `"@type":"Article"`) || !strings.Contains(head, "2026-12-20T10:00:00Z") {
+		t.Errorf("article ld missing: %s", head)
+	}
+	if !strings.Contains(body, "<h1>开通指南</h1>") {
+		t.Errorf("body missing h1: %s", body)
+	}
+}
+
+func TestBuildSeoSnippetPrivateNoindex(t *testing.T) {
+	head, body := buildSeoSnippet(seoTestCfg(), "/checkout", nil)
+	if !strings.Contains(head, "noindex") || body != "" {
+		t.Errorf("private path should noindex without body: %s %q", head, body)
+	}
+}
+
+func TestPlainTextStripsMarkup(t *testing.T) {
+	got := plainText("# 标题 <b>加粗</b> [链接](https://x.example)", 100)
+	if strings.Contains(got, "<") || strings.Contains(got, "#") {
+		t.Errorf("markup not stripped: %q", got)
+	}
 }

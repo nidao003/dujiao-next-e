@@ -1,13 +1,14 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	settingsapp "github.com/dujiao-next/internal/modules/settings/application"
 	"html"
 	"net"
 	"net/http"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -296,7 +297,7 @@ func SetupRouter(cfg *config.Config, c *container.Container) *gin.Engine {
 		if err := web.RegisterAdmin(r, cfg.Web.AdminPath, web.AdminFS()); err != nil {
 			log.Sugar().Fatalf("注册 admin SPA 失败: %v", err)
 		}
-		if err := web.RegisterUserWithSEO(r, web.UserFS(), vaultSeoHeadProvider(c.SettingService)); err != nil {
+		if err := web.RegisterUserWithSEO(r, web.UserFS(), vaultSeoProvider(c)); err != nil {
 			log.Sugar().Fatalf("注册 user SPA 失败: %v", err)
 		}
 	}
@@ -403,14 +404,32 @@ func deriveAdminPermissionModule(object string) string {
 	return segments[1]
 }
 
-// vaultSeoHeadProvider 为 vault 模板站点（订订猫）生成 SPA 空壳的服务端 SEO 片段。
-// 前台是 CSR：空壳本身 title 为空、无 meta，不执行 JS 的爬虫/分享抓取拿不到任何信息。
+// seoEntity 是详情页服务端 SEO 所需的实体投影（商品/文章/分类）。
+type seoEntity struct {
+	Kind         string // product | article | category
+	Title        string
+	Description  string
+	Body         string // 纯文本正文摘要（noscript 输出）
+	Image        string
+	Price        string
+	Currency     string
+	Availability string
+	PublishedAt  *time.Time
+	UpdatedAt    *time.Time
+	FAQ          [][2]string
+}
+
+type seoEntityResolver func(path string) *seoEntity
+
+// vaultSeoProvider 为 vault 模板站点（订订猫）生成 SPA 空壳的服务端 SEO 片段。
+// 前台是 CSR：空壳本身 title 为空、无 meta，不执行 JS 的爬虫/AI 抓取拿不到信息。
 // classic（充鸭鸭）已有 ya-proxy 注入层，保持原样不注入，避免双份 meta。
 // 配置读自 site_config.seo / brand（zh-CN 为默认语言），60 秒缓存避免每请求查库。
-func vaultSeoHeadProvider(settings *settingsapp.Service) func(path string) string {
+func vaultSeoProvider(c *container.Container) func(path string) (string, string) {
 	var mu sync.Mutex
 	var cachedAt time.Time
 	var cached map[string]interface{}
+	resolve := newSeoEntityResolver(c)
 
 	load := func() map[string]interface{} {
 		mu.Lock()
@@ -418,7 +437,10 @@ func vaultSeoHeadProvider(settings *settingsapp.Service) func(path string) strin
 		if cached != nil && time.Since(cachedAt) < time.Minute {
 			return cached
 		}
-		value, err := settings.GetByKey(constants.SettingKeySiteConfig)
+		if c == nil || c.SettingService == nil {
+			return cached
+		}
+		value, err := c.SettingService.GetByKey(constants.SettingKeySiteConfig)
 		if err != nil || value == nil {
 			return cached
 		}
@@ -427,112 +449,312 @@ func vaultSeoHeadProvider(settings *settingsapp.Service) func(path string) strin
 		return cached
 	}
 
-	return func(path string) string {
-		if settings == nil {
-			return ""
-		}
+	return func(path string) (string, string) {
 		cfg := load()
 		if cfg == nil {
-			return ""
+			return "", ""
 		}
 		if tpl, _ := cfg[constants.SettingFieldStorefrontTemplate].(string); tpl != constants.StorefrontTemplateVault {
-			return ""
+			return "", ""
 		}
-		brand, _ := cfg["brand"].(map[string]interface{})
-		seo, _ := cfg["seo"].(map[string]interface{})
-		siteName := strVal(brand["site_name"])
-		siteURL := strings.TrimRight(strVal(brand["site_url"]), "/")
-		title := localizedVal(seo["title"])
-		desc := localizedVal(seo["description"])
-		keywords := localizedVal(seo["keywords"])
-		ogImage := strVal(seo["default_og_image"])
-		if ogImage == "" {
-			ogImage = strVal(seo["og_image"])
+		var entity *seoEntity
+		if resolve != nil {
+			entity = resolve(path)
 		}
-		if title == "" {
-			title = siteName
-		}
-		if title == "" {
-			return ""
-		}
+		return buildSeoSnippet(cfg, path, entity)
+	}
+}
 
-		// 私密/交易路径不索引
-		for _, p := range []string{"/me", "/cart", "/checkout", "/pay", "/orders", "/guest", "/auth", "/recharge-orders"} {
-			if path == p || strings.HasPrefix(path, p+"/") {
-				return "<title>" + html.EscapeString(title) + "</title>" +
-					`<meta name="robots" content="noindex, nofollow">`
+// newSeoEntityResolver 按路由查商品/文章/分类，60 秒缓存（含未命中）。
+func newSeoEntityResolver(c *container.Container) seoEntityResolver {
+	if c == nil {
+		return nil
+	}
+	var mu sync.Mutex
+	cache := map[string]struct {
+		at time.Time
+		e  *seoEntity
+	}{}
+	return func(path string) *seoEntity {
+		mu.Lock()
+		if hit, ok := cache[path]; ok && time.Since(hit.at) < time.Minute {
+			mu.Unlock()
+			return hit.e
+		}
+		mu.Unlock()
+
+		var e *seoEntity
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+		if len(parts) == 2 {
+			switch parts[0] {
+			case "products":
+				if c.ProductRepo != nil {
+					if p, err := c.ProductRepo.GetBySlug(parts[1], true); err == nil && p != nil {
+						e = &seoEntity{
+							Kind:        "product",
+							Title:       localizedMap(p.TitleJSON),
+							Description: firstNonEmpty(localizedNested(p.SeoMetaJSON, "description"), plainText(localizedMap(p.DescriptionJSON), 160)),
+							Body:        plainText(firstNonEmpty(localizedMap(p.ContentJSON), localizedMap(p.DescriptionJSON)), 2000),
+							Price:       p.PriceAmount.StringFixed(2),
+							Currency:    "CNY",
+							UpdatedAt:   &p.UpdatedAt,
+						}
+						if len(p.Images) > 0 {
+							e.Image = p.Images[0]
+						}
+						e.Availability = "https://schema.org/InStock"
+						if p.FulfillmentType == "manual" && p.ManualStockTotal == 0 {
+							e.Availability = "https://schema.org/OutOfStock"
+						}
+						delivery := "付款后自动交付"
+						if p.FulfillmentType == "manual" {
+							delivery = "付款后人工交付"
+						}
+						buy := "支持游客购买，无需注册登录"
+						if p.PurchaseType == "member" {
+							buy = "需要注册登录后购买"
+						}
+						e.FAQ = [][2]string{
+							{e.Title + "多少钱？", "本站售价 ¥" + e.Price + "。"},
+							{"下单后如何交付？", delivery + "，交付内容在订单页查看。"},
+							{"需要注册账号吗？", buy + "。"},
+						}
+					}
+				}
+			case "blog":
+				if c.ContentPostService != nil {
+					if post, err := c.ContentPostService.GetPublicBySlug(context.Background(), parts[1]); err == nil && post != nil {
+						e = &seoEntity{
+							Kind:        "article",
+							Title:       localizedMap(post.TitleJSON),
+							Description: plainText(firstNonEmpty(localizedMap(post.SummaryJSON), localizedMap(post.ContentJSON)), 160),
+							Body:        plainText(localizedMap(post.ContentJSON), 2000),
+							Image:       post.Thumbnail,
+							PublishedAt: post.PublishedAt,
+						}
+					}
+				}
+			case "categories":
+				if c.CategoryRepo != nil {
+					if cat, err := c.CategoryRepo.GetBySlug(parts[1]); err == nil && cat != nil && cat.IsActive {
+						e = &seoEntity{Kind: "category", Title: localizedMap(cat.NameJSON)}
+					}
+				}
 			}
 		}
+		mu.Lock()
+		cache[path] = struct {
+			at time.Time
+			e  *seoEntity
+		}{time.Now(), e}
+		mu.Unlock()
+		return e
+	}
+}
 
-		// 静态公开页专属标题（其余路径用站点标题，详情页由前端 useHead 精修）
-		pageTitles := map[string]string{
-			"/products": "全部商品",
-			"/blog":     "博客",
-			"/beginner": "新手模式 · 五步开通 ChatGPT Plus",
-			"/reset":    "额度重置雷达 · ChatGPT/Codex 重置概率与 Gemini 刷新",
-			"/notice":   "公告",
-			"/about":    "关于我们",
-		}
-		pageTitle := title
-		if t, ok := pageTitles[path]; ok && siteName != "" {
-			pageTitle = t + " - " + siteName
-		}
-		if path == "/beginner" {
-			desc = "第一次用 ChatGPT？订订猫新手模式五步带你走完：装网络、查环境、备账号、登录、开通 Plus，零基础几分钟搞定。"
-		}
-		if path == "/reset" {
-			desc = "ChatGPT / Codex 额度下一次全局重置大概什么时候来？未来 24/48 小时重置概率、官方信号与上次重置时间，附 Gemini 额度刷新规则说明。"
-		}
+func buildSeoSnippet(cfg map[string]interface{}, path string, entity *seoEntity) (string, string) {
+	brand, _ := cfg["brand"].(map[string]interface{})
+	seo, _ := cfg["seo"].(map[string]interface{})
+	siteName := strVal(brand["site_name"])
+	siteURL := strings.TrimRight(strVal(brand["site_url"]), "/")
+	title := localizedVal(seo["title"])
+	desc := localizedVal(seo["description"])
+	keywords := localizedVal(seo["keywords"])
+	ogImage := firstNonEmpty(strVal(seo["default_og_image"]), strVal(seo["og_image"]))
+	if title == "" {
+		title = siteName
+	}
+	if title == "" {
+		return "", ""
+	}
 
-		var b strings.Builder
-		b.WriteString("<title>" + html.EscapeString(pageTitle) + "</title>")
-		if desc != "" {
-			b.WriteString(`<meta name="description" content="` + html.EscapeString(desc) + `">`)
+	for _, p := range []string{"/me", "/cart", "/checkout", "/pay", "/orders", "/guest", "/auth", "/recharge-orders"} {
+		if path == p || strings.HasPrefix(path, p+"/") {
+			return "<title>" + html.EscapeString(title) + "</title>" +
+				`<meta name="robots" content="noindex, nofollow">`, ""
 		}
-		if keywords != "" {
-			b.WriteString(`<meta name="keywords" content="` + html.EscapeString(keywords) + `">`)
-		}
-		canonical := ""
-		if siteURL != "" {
-			canonical = siteURL + path
-			b.WriteString(`<link rel="canonical" href="` + html.EscapeString(canonical) + `">`)
-		}
-		b.WriteString(`<meta property="og:type" content="website">`)
-		b.WriteString(`<meta property="og:title" content="` + html.EscapeString(pageTitle) + `">`)
-		if desc != "" {
-			b.WriteString(`<meta property="og:description" content="` + html.EscapeString(desc) + `">`)
-		}
-		if canonical != "" {
-			b.WriteString(`<meta property="og:url" content="` + html.EscapeString(canonical) + `">`)
-		}
-		if ogImage != "" {
-			b.WriteString(`<meta property="og:image" content="` + html.EscapeString(ogImage) + `">`)
+	}
+
+	pageTitles := map[string]string{
+		"/products": "全部商品",
+		"/blog":     "博客",
+		"/beginner": "新手模式 · 五步开通 ChatGPT Plus",
+		"/reset":    "额度重置雷达 · ChatGPT/Codex 重置概率与 Gemini 刷新",
+		"/notice":   "公告",
+		"/about":    "关于我们",
+	}
+	pageTitle := title
+	if t, ok := pageTitles[path]; ok && siteName != "" {
+		pageTitle = t + " - " + siteName
+	}
+	if path == "/beginner" {
+		desc = "第一次用 ChatGPT？订订猫新手模式五步带你走完：装网络、查环境、备账号、登录、开通 Plus，零基础几分钟搞定。"
+	}
+	if path == "/reset" {
+		desc = "ChatGPT / Codex 额度下一次全局重置大概什么时候来？未来 24/48 小时重置概率、官方信号与上次重置时间，附 Gemini 额度刷新规则说明。"
+	}
+
+	ogType := "website"
+	if entity != nil && entity.Title != "" {
+		pageTitle = entity.Title
+		if entity.Kind == "product" && entity.Price != "" {
+			pageTitle += " ¥" + entity.Price
 		}
 		if siteName != "" {
-			b.WriteString(`<meta property="og:site_name" content="` + html.EscapeString(siteName) + `">`)
+			pageTitle += " - " + siteName
 		}
-		b.WriteString(`<meta name="twitter:card" content="summary_large_image">`)
-		b.WriteString(`<meta name="twitter:title" content="` + html.EscapeString(pageTitle) + `">`)
-		if desc != "" {
-			b.WriteString(`<meta name="twitter:description" content="` + html.EscapeString(desc) + `">`)
+		if entity.Description != "" {
+			desc = entity.Description
+		} else if entity.Kind == "category" && siteName != "" {
+			desc = siteName + " " + entity.Title + " 分类商品：价格实时更新，付款后自动交付，规则写在明处。"
 		}
-		if ogImage != "" {
-			b.WriteString(`<meta name="twitter:image" content="` + html.EscapeString(ogImage) + `">`)
+		if entity.Image != "" {
+			ogImage = absoluteURL(siteURL, entity.Image)
 		}
-		if path == "/" && siteURL != "" {
+		if entity.Kind == "product" {
+			ogType = "product"
+		} else if entity.Kind == "article" {
+			ogType = "article"
+		}
+	}
+
+	canonical := ""
+	if siteURL != "" {
+		canonical = siteURL + path
+	}
+
+	var b strings.Builder
+	b.WriteString("<title>" + html.EscapeString(pageTitle) + "</title>")
+	if desc != "" {
+		b.WriteString(`<meta name="description" content="` + html.EscapeString(desc) + `">`)
+	}
+	if keywords != "" {
+		b.WriteString(`<meta name="keywords" content="` + html.EscapeString(keywords) + `">`)
+	}
+	if canonical != "" {
+		b.WriteString(`<link rel="canonical" href="` + html.EscapeString(canonical) + `">`)
+	}
+	b.WriteString(`<meta property="og:type" content="` + ogType + `">`)
+	b.WriteString(`<meta property="og:title" content="` + html.EscapeString(pageTitle) + `">`)
+	if desc != "" {
+		b.WriteString(`<meta property="og:description" content="` + html.EscapeString(desc) + `">`)
+	}
+	if canonical != "" {
+		b.WriteString(`<meta property="og:url" content="` + html.EscapeString(canonical) + `">`)
+	}
+	if ogImage != "" {
+		b.WriteString(`<meta property="og:image" content="` + html.EscapeString(ogImage) + `">`)
+	}
+	if siteName != "" {
+		b.WriteString(`<meta property="og:site_name" content="` + html.EscapeString(siteName) + `">`)
+	}
+	b.WriteString(`<meta name="twitter:card" content="summary_large_image">`)
+	b.WriteString(`<meta name="twitter:title" content="` + html.EscapeString(pageTitle) + `">`)
+	if desc != "" {
+		b.WriteString(`<meta name="twitter:description" content="` + html.EscapeString(desc) + `">`)
+	}
+	if ogImage != "" {
+		b.WriteString(`<meta name="twitter:image" content="` + html.EscapeString(ogImage) + `">`)
+	}
+
+	// JSON-LD
+	var graphs []map[string]interface{}
+	if path == "/" && siteURL != "" {
+		graphs = append(graphs,
+			map[string]interface{}{"@type": "WebSite", "name": siteName, "url": siteURL + "/", "description": desc},
+			map[string]interface{}{"@type": "Organization", "name": siteName, "url": siteURL + "/", "logo": ogImage},
+		)
+	}
+	if entity != nil && entity.Title != "" && canonical != "" {
+		switch entity.Kind {
+		case "product":
 			ld := map[string]interface{}{
-				"@context": "https://schema.org",
-				"@graph": []map[string]interface{}{
-					{"@type": "WebSite", "name": siteName, "url": siteURL + "/", "description": desc},
-					{"@type": "Organization", "name": siteName, "url": siteURL + "/", "logo": ogImage},
+				"@type": "Product", "name": entity.Title, "description": desc, "url": canonical,
+				"offers": map[string]interface{}{
+					"@type": "Offer", "price": entity.Price, "priceCurrency": entity.Currency,
+					"availability": entity.Availability, "url": canonical,
 				},
 			}
-			if raw, err := json.Marshal(ld); err == nil {
-				b.WriteString(`<script type="application/ld+json">` + string(raw) + `</script>`)
+			if ogImage != "" {
+				ld["image"] = ogImage
 			}
+			graphs = append(graphs, ld)
+			if len(entity.FAQ) > 0 {
+				items := make([]map[string]interface{}, 0, len(entity.FAQ))
+				for _, qa := range entity.FAQ {
+					items = append(items, map[string]interface{}{
+						"@type": "Question", "name": qa[0],
+						"acceptedAnswer": map[string]interface{}{"@type": "Answer", "text": qa[1]},
+					})
+				}
+				graphs = append(graphs, map[string]interface{}{"@type": "FAQPage", "mainEntity": items})
+			}
+		case "article":
+			ld := map[string]interface{}{
+				"@type": "Article", "headline": entity.Title, "description": desc, "url": canonical,
+				"author":    map[string]interface{}{"@type": "Organization", "name": siteName},
+				"publisher": map[string]interface{}{"@type": "Organization", "name": siteName},
+			}
+			if ogImage != "" {
+				ld["image"] = ogImage
+			}
+			if entity.PublishedAt != nil {
+				ld["datePublished"] = entity.PublishedAt.Format(time.RFC3339)
+			}
+			graphs = append(graphs, ld)
+		case "category":
+			graphs = append(graphs, map[string]interface{}{
+				"@type": "CollectionPage", "name": entity.Title, "description": desc, "url": canonical,
+			})
 		}
-		return b.String()
 	}
+	if len(graphs) > 0 {
+		ld := map[string]interface{}{"@context": "https://schema.org", "@graph": graphs}
+		if raw, err := json.Marshal(ld); err == nil {
+			b.WriteString(`<script type="application/ld+json">` + string(raw) + `</script>`)
+		}
+	}
+
+	// noscript 正文：给不执行 JS 的爬虫/AI 引用提供可读内容
+	body := ""
+	if entity != nil && entity.Title != "" {
+		var nb strings.Builder
+		nb.WriteString("<noscript><main><h1>" + html.EscapeString(entity.Title) + "</h1>")
+		if entity.Kind == "product" && entity.Price != "" {
+			nb.WriteString("<p>售价：¥" + html.EscapeString(entity.Price) + "</p>")
+		}
+		if desc != "" {
+			nb.WriteString("<p>" + html.EscapeString(desc) + "</p>")
+		}
+		if entity.Body != "" && entity.Body != desc {
+			nb.WriteString("<p>" + html.EscapeString(entity.Body) + "</p>")
+		}
+		for _, qa := range entity.FAQ {
+			nb.WriteString("<h2>" + html.EscapeString(qa[0]) + "</h2><p>" + html.EscapeString(qa[1]) + "</p>")
+		}
+		if siteURL != "" {
+			nb.WriteString(`<p><a href="` + html.EscapeString(siteURL) + `/">` + html.EscapeString(siteName) + `</a> · <a href="` + html.EscapeString(siteURL) + `/products">全部商品</a></p>`)
+		}
+		nb.WriteString("</main></noscript>")
+		body = nb.String()
+	}
+	return b.String(), body
+}
+
+func absoluteURL(siteURL, u string) string {
+	if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") || siteURL == "" {
+		return u
+	}
+	return siteURL + "/" + strings.TrimPrefix(u, "/")
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func strVal(v interface{}) string {
@@ -553,4 +775,41 @@ func localizedVal(v interface{}) string {
 		return s
 	}
 	return strVal(m["en-US"])
+}
+
+func localizedMap[M ~map[string]interface{}](m M) string {
+	if m == nil {
+		return ""
+	}
+	for _, lang := range []string{"zh-CN", "zh-TW", "en-US"} {
+		if s := strVal(m[lang]); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func localizedNested[M ~map[string]interface{}](m M, key string) string {
+	if m == nil {
+		return ""
+	}
+	return localizedVal(m[key])
+}
+
+var (
+	htmlTagRe = regexp.MustCompile(`<[^>]*>`)
+	mdMarkRe  = regexp.MustCompile("[#>*`_~\\[\\]()!|-]+")
+	spaceRe   = regexp.MustCompile(`\s+`)
+)
+
+// plainText 去 HTML/Markdown 标记并截断，供 description 与 noscript 摘要。
+func plainText(s string, maxRunes int) string {
+	s = htmlTagRe.ReplaceAllString(s, " ")
+	s = mdMarkRe.ReplaceAllString(s, " ")
+	s = spaceRe.ReplaceAllString(strings.TrimSpace(s), " ")
+	r := []rune(s)
+	if len(r) > maxRunes {
+		s = string(r[:maxRunes]) + "…"
+	}
+	return s
 }
