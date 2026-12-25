@@ -347,6 +347,10 @@ func (c *Consumer) handleOrderAutoFulfill(_ context.Context, task *asynq.Task) e
 		case errors.Is(err, fulfillmentapp.ErrFulfillmentExists):
 			logger.Debugw("worker_order_auto_fulfill_skip_exists", "order_id", payload.OrderID)
 			return nil
+		case errors.Is(err, fulfillmentapp.ErrLossGuardBlocked):
+			// 亏损护栏拦截：转人工处理，不重试刷屏
+			logger.Warnw("worker_order_auto_fulfill_loss_guard_blocked", "order_id", payload.OrderID)
+			return nil
 		case errors.Is(err, fulfillmentapp.ErrFulfillmentNotAuto):
 			logger.Debugw("worker_order_auto_fulfill_skip_not_auto", "order_id", payload.OrderID)
 			return nil

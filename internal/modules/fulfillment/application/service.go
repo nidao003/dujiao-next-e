@@ -20,6 +20,9 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	cardsecretdomain "github.com/dujiao-next/internal/modules/cardsecret/domain"
 	"github.com/dujiao-next/internal/shared/jsonmap"
+	"github.com/dujiao-next/internal/shared/lossguard"
+
+	"github.com/shopspring/decimal"
 )
 
 // Service 编排人工交付与自动交付。
@@ -32,10 +35,16 @@ type Service struct {
 	defaultEmailConfig    config.EmailConfig
 	downstreamCallbackSvc DownstreamCallbackEnqueuer
 	userOAuthIdentityRepo externalidentitycontract.Store
+	lossGuard             LossGuardReader
 }
 
 type BotNotifier interface {
 	EnqueueOrderFulfilled(telegramUserID string, orderID uint) error
+}
+
+// LossGuardReader 读取订单已计提返利/分成与商家承担通道费（亏损护栏）。
+type LossGuardReader interface {
+	CommissionAndFee(orderID uint, paid decimal.Decimal) (commission, fee decimal.Decimal, err error)
 }
 
 type DownstreamCallbackEnqueuer interface {
@@ -56,6 +65,7 @@ type Options struct {
 	SettingService        *settingsapp.Service
 	DefaultEmailConfig    config.EmailConfig
 	ExternalIdentityStore externalidentitycontract.Store
+	LossGuard             LossGuardReader
 }
 
 // New 创建交付服务。
@@ -70,6 +80,7 @@ func New(
 		settingService:        opts.SettingService,
 		defaultEmailConfig:    opts.DefaultEmailConfig,
 		userOAuthIdentityRepo: opts.ExternalIdentityStore,
+		lossGuard:             opts.LossGuard,
 	}
 }
 
@@ -245,6 +256,13 @@ func (s *Service) CreateAuto(orderID uint) (*fulfillmentdomain.Fulfillment, erro
 		if strings.TrimSpace(item.FulfillmentType) != constants.FulfillmentTypeAuto {
 			return nil, ErrFulfillmentNotAuto
 		}
+	}
+
+	// 亏损护栏：利润低于阈值禁止自动交付，转人工（告知没货、退款管理员确认）。
+	// 人工交付（CreateManual）不受此限，管理员可核实后放行或退款。
+	if msg, blocked := s.lossGuardBlocked(order); blocked {
+		logger.Warnw("fulfillment_loss_guard_blocked", "order_id", order.ID, "order_no", order.OrderNo, "detail", msg)
+		return nil, ErrLossGuardBlocked
 	}
 
 	now := time.Now()
@@ -580,4 +598,37 @@ func toStringValue(raw interface{}) string {
 	default:
 		return ""
 	}
+}
+
+// lossGuardBlocked 计算订单利润，低于阈值拦截自动交付。
+func (s *Service) lossGuardBlocked(order *orderdomain.Order) (string, bool) {
+	cfg := lossguard.FromEnv()
+	if !cfg.Enabled {
+		return "", false
+	}
+	paid := order.TotalAmount.Decimal
+	cost := decimal.Zero
+	for _, item := range order.Items {
+		qty := item.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		cost = cost.Add(item.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(qty))))
+	}
+	commission := decimal.Zero
+	fee := cfg.FeeEstimate(paid)
+	if s.lossGuard != nil {
+		c, f, err := s.lossGuard.CommissionAndFee(order.ID, paid)
+		if err != nil {
+			logger.Warnw("fulfillment_loss_guard_read_failed", "order_id", order.ID, "error", err)
+		} else {
+			commission, fee = c, f
+		}
+	}
+	res := cfg.Evaluate(paid, cost, commission, fee)
+	if !res.Blocked {
+		return "", false
+	}
+	return fmt.Sprintf("paid %s cost %s commission %s fee %s profit %s < threshold %s; tell customer out of stock, refund only after admin confirmation",
+		res.Paid, res.Cost, res.Commission, res.Fee, res.Profit, res.Threshold), true
 }

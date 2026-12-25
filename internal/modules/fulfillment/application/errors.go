@@ -17,4 +17,5 @@ var (
 	ErrOrderStatusInvalid      = orderapp.ErrOrderStatusInvalid
 	ErrOrderUpdateFailed       = orderapp.ErrOrderUpdateFailed
 	ErrCardSecretInsufficient  = orderapp.ErrCardSecretInsufficient
+	ErrLossGuardBlocked        = errors.New("loss guard blocked auto fulfillment")
 )

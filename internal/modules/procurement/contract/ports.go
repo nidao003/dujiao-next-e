@@ -4,6 +4,8 @@ import (
 	"time"
 
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
+
+	"github.com/shopspring/decimal"
 )
 
 type Repository interface {
@@ -56,6 +58,11 @@ type DownstreamCallbackEnqueuer interface {
 
 type BotFulfillmentNotifier interface {
 	NotifyBotOrderFulfilled(userID, orderID uint)
+}
+
+// LossGuardReader 读取订单已计提返利/分成与商家承担通道费（亏损护栏）。
+type LossGuardReader interface {
+	CommissionAndFee(orderID uint, paid decimal.Decimal) (commission, fee decimal.Decimal, err error)
 }
 
 type FailureNotifier interface {
