@@ -166,28 +166,6 @@
       </RouterLink>
     </section>
 
-    <!-- 外部参考入口（aihot：无公开 API 时只做外链，不抓取其数据） -->
-    <section class="mt-5" :aria-label="t('resetPage.moreTitle')">
-      <h2 class="text-[17px] font-extrabold">{{ t('resetPage.moreTitle') }}</h2>
-      <div class="mt-3 grid gap-3 sm:grid-cols-3">
-        <a
-          v-for="item in externalLinks"
-          :key="item.url"
-          :href="item.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="group rounded-3xl border bg-card p-4 shadow-[var(--shadow-sm)] transition hover:shadow-md"
-          :class="isVault ? 'rounded-[24px]' : ''"
-        >
-          <span class="flex items-start justify-between gap-2">
-            <span class="text-[15px] font-extrabold leading-snug">{{ t(item.title) }}</span>
-            <ExternalLink class="mt-0.5 h-4 w-4 shrink-0 opacity-50 transition group-hover:opacity-90" aria-hidden="true" />
-          </span>
-          <span class="mt-1.5 block text-[13px] leading-relaxed text-muted-foreground">{{ t(item.desc) }}</span>
-          <span class="mt-2 block text-[11px] opacity-60">{{ t('resetPage.external') }}</span>
-        </a>
-      </div>
-    </section>
 
   </div>
 </template>
@@ -195,7 +173,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, Check, ExternalLink, Radar, Sparkles } from 'lucide-vue-next'
+import { ArrowRight, Check, Radar, Sparkles } from 'lucide-vue-next'
 import {
   codexResetDisplayStats,
   fetchAntigravityReset,
@@ -235,11 +213,6 @@ const geminiPoints = computed<string[]>(() => {
   return Array.isArray(points) ? points.map((p) => (typeof p === 'string' ? p : rt(p as never))).filter(Boolean) : []
 })
 
-const externalLinks = [
-  { url: 'https://aihot.news/codex-reset', title: 'resetPage.aihotReset', desc: 'resetPage.aihotResetDesc' },
-  { url: 'https://aihot.news/leaderboard', title: 'resetPage.aihotBoard', desc: 'resetPage.aihotBoardDesc' },
-  { url: 'https://aihot.news/free-tokens', title: 'resetPage.aihotFree', desc: 'resetPage.aihotFreeDesc' },
-]
 
 const formatDate = (iso: string | null, options: Intl.DateTimeFormatOptions): string => {
   if (!iso) return ''
