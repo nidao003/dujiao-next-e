@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build-and-deploy:
-    name: Build and Deploy to VPS
+    name: Build and Deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -70,59 +70,87 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags release,fullstack -ldflags="-s -w" -o dujiao-next ./cmd/server
           tar -czf dujiao-next-prod.tar.gz dujiao-next
 
-      - name: Setup SSH
+      - name: Deploy to configured targets
         env:
-          SSH_KEY: ${{ secrets.NTTVPS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.NTTVPS_KNOWN_HOSTS }}
+          DEPLOY_TARGET_1_HOST: ${{ secrets.DEPLOY_TARGET_1_HOST }}
+          DEPLOY_TARGET_1_PORT: ${{ secrets.DEPLOY_TARGET_1_PORT }}
+          DEPLOY_TARGET_1_USER: ${{ secrets.DEPLOY_TARGET_1_USER }}
+          DEPLOY_TARGET_1_SSH_KEY: ${{ secrets.DEPLOY_TARGET_1_SSH_KEY }}
+          DEPLOY_TARGET_1_KNOWN_HOSTS: ${{ secrets.DEPLOY_TARGET_1_KNOWN_HOSTS }}
+          DEPLOY_TARGET_2_HOST: ${{ secrets.DEPLOY_TARGET_2_HOST }}
+          DEPLOY_TARGET_2_PORT: ${{ secrets.DEPLOY_TARGET_2_PORT }}
+          DEPLOY_TARGET_2_USER: ${{ secrets.DEPLOY_TARGET_2_USER }}
+          DEPLOY_TARGET_2_SSH_KEY: ${{ secrets.DEPLOY_TARGET_2_SSH_KEY }}
+          DEPLOY_TARGET_2_KNOWN_HOSTS: ${{ secrets.DEPLOY_TARGET_2_KNOWN_HOSTS }}
+          DEPLOY_TARGET_3_HOST: ${{ secrets.DEPLOY_TARGET_3_HOST }}
+          DEPLOY_TARGET_3_PORT: ${{ secrets.DEPLOY_TARGET_3_PORT }}
+          DEPLOY_TARGET_3_USER: ${{ secrets.DEPLOY_TARGET_3_USER }}
+          DEPLOY_TARGET_3_SSH_KEY: ${{ secrets.DEPLOY_TARGET_3_SSH_KEY }}
+          DEPLOY_TARGET_3_KNOWN_HOSTS: ${{ secrets.DEPLOY_TARGET_3_KNOWN_HOSTS }}
         run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Upload and deploy with health check
-        env:
-          SSH_HOST: ${{ secrets.NTTVPS_HOST }}
-          SSH_PORT: ${{ secrets.NTTVPS_PORT }}
-          SSH_USER: ${{ secrets.NTTVPS_USER }}
-        run: |
-          SSH_OPTS="-i $HOME/.ssh/deploy_key -p $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
-          SCP_OPTS="-i $HOME/.ssh/deploy_key -P $SSH_PORT -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes"
-
-          scp $SCP_OPTS dujiao-next-prod.tar.gz "$SSH_USER@$SSH_HOST:/tmp/dujiao-next-prod.tar.gz"
-
-          ssh $SSH_OPTS "$SSH_USER@$SSH_HOST" 'bash -s' <<'EOF'
           set -euo pipefail
-          cd /opt/dujiao-next
+          KEY_DIR="$(mktemp -d "$RUNNER_TEMP/deploy-keys.XXXXXX")"
+          chmod 700 "$KEY_DIR"
+          trap 'rm -rf "$KEY_DIR"' EXIT
 
-          tar -xzf /tmp/dujiao-next-prod.tar.gz -C /tmp
-          sudo -n cp -a /opt/dujiao-next/dujiao-next /opt/dujiao-next/dujiao-next.bak
-          sudo -n systemctl stop dujiao-next
-          sudo -n mv /tmp/dujiao-next /opt/dujiao-next/dujiao-next
-          sudo -n chown root:root /opt/dujiao-next/dujiao-next
-          sudo -n chmod 755 /opt/dujiao-next/dujiao-next
-          rm -f /tmp/dujiao-next-prod.tar.gz
-          sudo -n systemctl start dujiao-next
+          deployed=0
+          failed=0
 
-          healthy=0
-          for _ in $(seq 1 15); do
-            if sudo -n systemctl is-active --quiet dujiao-next && curl -fsS http://127.0.0.1:8083/health >/dev/null 2>&1; then
-              healthy=1
-              break
+          for slot in 1 2 3; do
+            host_var="DEPLOY_TARGET_${slot}_HOST"
+            port_var="DEPLOY_TARGET_${slot}_PORT"
+            user_var="DEPLOY_TARGET_${slot}_USER"
+            key_var="DEPLOY_TARGET_${slot}_SSH_KEY"
+            kh_var="DEPLOY_TARGET_${slot}_KNOWN_HOSTS"
+
+            host="${!host_var:-}"
+            port="${!port_var:-}"
+            user="${!user_var:-}"
+            key="${!key_var:-}"
+            kh="${!kh_var:-}"
+
+            if [ -z "$host" ] && [ -z "$port" ] && [ -z "$user" ] && [ -z "$key" ] && [ -z "$kh" ]; then
+              continue
             fi
-            sleep 2
+
+            if [ -z "$host" ] || [ -z "$port" ] || [ -z "$user" ] || [ -z "$key" ] || [ -z "$kh" ]; then
+              echo "::error::Target $slot configuration incomplete."
+              failed=1
+              continue
+            fi
+
+            slot_dir="$KEY_DIR/target_$slot"
+            mkdir -p "$slot_dir"
+            chmod 700 "$slot_dir"
+            key_file="$slot_dir/id_key"
+            kh_file="$slot_dir/known_hosts"
+            printf '%s\n' "$key" > "$key_file"
+            chmod 600 "$key_file"
+            printf '%s\n' "$kh" > "$kh_file"
+            chmod 600 "$kh_file"
+
+            echo "=== Target $slot ==="
+            if scp -q -i "$key_file" -P "$port" \
+                 -o BatchMode=yes -o ConnectTimeout=15 \
+                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$kh_file" \
+                 -o LogLevel=ERROR \
+                 dujiao-next-prod.tar.gz "$user@$host:/tmp/dujiao-next-prod.tar.gz" \
+               && ssh -q -i "$key_file" -p "$port" \
+                 -o BatchMode=yes -o ConnectTimeout=15 \
+                 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$kh_file" \
+                 -o LogLevel=ERROR \
+                 "$user@$host" "sudo -n /usr/local/sbin/dujiao-deploy /tmp/dujiao-next-prod.tar.gz"; then
+              echo "Target $slot deployed successfully."
+              deployed=$((deployed + 1))
+            else
+              echo "::error::Deploy failed for target $slot."
+              failed=1
+            fi
           done
 
-          if [ "$healthy" -ne 1 ]; then
-            echo "::error::Health check failed after deploy; rolling back to previous binary."
-            sudo -n journalctl -u dujiao-next -n 30 --no-pager
-            sudo -n systemctl stop dujiao-next
-            sudo -n mv -f /opt/dujiao-next/dujiao-next.bak /opt/dujiao-next/dujiao-next
-            sudo -n systemctl start dujiao-next
+          if [ "$deployed" -eq 0 ]; then
+            echo "::error::No deploy targets configured or succeeded."
             exit 1
           fi
 
-          echo "Deploy succeeded and health check passed."
-          EOF
+          exit "$failed"
