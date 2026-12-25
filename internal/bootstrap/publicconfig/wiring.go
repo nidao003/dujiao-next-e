@@ -35,7 +35,7 @@ func NewHandler(c *container.Container) *publicconfigtransport.Handler {
 			ClientID: c.Config.GoogleAuth.ClientID,
 		}
 	}
-	return publicconfigtransport.NewHandler(
+	handler := publicconfigtransport.NewHandler(
 		publicConfigCacheAdapter{},
 		publicConfigSettingsAdapter{settings: c.SettingService, cfg: c.Config},
 		publicConfigPaymentAdapter{payments: c.PaymentService},
@@ -46,4 +46,9 @@ func NewHandler(c *container.Container) *publicconfigtransport.Handler {
 		googleFallback,
 		overlay,
 	)
+	if c.Config != nil {
+		pp := c.Config.Security.PasswordPolicy
+		handler.WithPasswordPolicy(pp.MinLength, pp.RequireUpper, pp.RequireLower, pp.RequireNumber, pp.RequireSpecial)
+	}
+	return handler
 }

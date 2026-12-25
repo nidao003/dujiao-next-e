@@ -40,6 +40,15 @@
       "weak": "Weak",
       "medium": "Medium",
       "strong": "Strong"
+    },
+    "passwordRule": "Password must have {requirements}, e.g. Abc12345",
+    "passwordMissing": "Password is still missing: {missing}. Add it and try again, e.g. Abc12345",
+    "passwordChecks": {
+      "length": "at least {min} characters",
+      "upper": "an uppercase letter (e.g. A)",
+      "lower": "a lowercase letter (e.g. a)",
+      "number": "a number (e.g. 1)",
+      "special": "a special character (e.g. !)"
     }
   },
   "error": {

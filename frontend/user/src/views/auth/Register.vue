@@ -109,6 +109,12 @@
             <p v-if="formValidation.hasError('password')" class="mt-1.5 text-xs text-destructive">
               {{ formValidation.getError('password') }}
             </p>
+            <p class="mt-1.5 text-xs text-muted-foreground">{{ passwordRuleText }}</p>
+            <ul class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+              <li v-for="check in passwordChecks" :key="check.key" :class="check.ok ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'">
+                {{ check.ok ? '✓' : '○' }} {{ check.label }}
+              </li>
+            </ul>
             <div v-if="password && !formValidation.hasError('password')" class="mt-2 flex items-center gap-2">
               <div class="flex flex-1 gap-1">
                 <div class="h-1 flex-1 rounded-full transition-colors" :class="passwordStrength === 'weak' ? 'bg-red-400' : passwordStrength === 'medium' ? 'bg-yellow-400' : 'bg-green-400'" />
@@ -225,7 +231,7 @@ const { t } = useI18n()
 const {
   userAuthStore, brandSiteName,
   email, emailLocalPart, selectedEmailDomain, password, showPassword, code, agreed, inviteCode, inviteOnlyEnabled, loginLink,
-  passwordStrength, error, sending, countdown,
+  passwordStrength, passwordChecks, passwordRuleText, error, sending, countdown,
   captchaPayload, turnstileToken, imageCaptchaRef, turnstileRef,
   captchaProvider, sendCodeCaptchaEnabled, turnstileSiteKey,
   registrationEnabled, emailVerificationEnabled,

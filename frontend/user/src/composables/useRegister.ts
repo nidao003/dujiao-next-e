@@ -36,6 +36,32 @@ export function useRegister() {
   const inviteCode = ref(typeof route.query.invite === 'string' ? route.query.invite.trim() : '')
 
   const passwordStrength = computed(() => getPasswordStrength(password.value))
+  // 与后端 security.password_policy 对齐（公开配置下发）；未下发时用两站现行默认。
+  const passwordPolicy = computed(() => {
+    const raw = (appStore.config as any)?.password_policy || {}
+    return {
+      minLength: Number(raw.min_length) > 0 ? Number(raw.min_length) : 8,
+      requireUpper: raw.require_upper !== false,
+      requireLower: raw.require_lower !== false,
+      requireNumber: raw.require_number !== false,
+      requireSpecial: raw.require_special === true,
+    }
+  })
+  const buildPasswordChecks = (v: string) => {
+    const pol = passwordPolicy.value
+    const checks = [
+      { key: 'length', label: t('formValidation.passwordChecks.length', { min: pol.minLength }), ok: [...v].length >= pol.minLength },
+    ]
+    if (pol.requireUpper) checks.push({ key: 'upper', label: t('formValidation.passwordChecks.upper'), ok: /\p{Lu}/u.test(v) })
+    if (pol.requireLower) checks.push({ key: 'lower', label: t('formValidation.passwordChecks.lower'), ok: /\p{Ll}/u.test(v) })
+    if (pol.requireNumber) checks.push({ key: 'number', label: t('formValidation.passwordChecks.number'), ok: /\p{Nd}/u.test(v) })
+    if (pol.requireSpecial) checks.push({ key: 'special', label: t('formValidation.passwordChecks.special'), ok: /[^\p{L}\p{Nd}]/u.test(v) })
+    return checks
+  }
+  const passwordChecks = computed(() => buildPasswordChecks(password.value))
+  const passwordRuleText = computed(() =>
+    t('formValidation.passwordRule', { requirements: passwordChecks.value.map((c) => c.label).join('、') }),
+  )
   const error = ref('')
   const sending = ref(false)
   const countdown = ref(0)
@@ -121,7 +147,10 @@ export function useRegister() {
   formValidation.addRule('email', formValidation.emailRule())
   formValidation.addRule('email', emailDomainRule)
   formValidation.addRule('password', formValidation.requiredRule())
-  formValidation.addRule('password', formValidation.minLengthRule(6))
+  formValidation.addRule('password', (value: string) => {
+    const missing = buildPasswordChecks(value).filter((c) => !c.ok).map((c) => c.label)
+    return missing.length ? t('formValidation.passwordMissing', { missing: missing.join('、') }) : null
+  })
 
   const startCountdown = () => {
     countdown.value = 60
@@ -255,6 +284,8 @@ export function useRegister() {
     inviteOnlyEnabled,
     loginLink,
     passwordStrength,
+    passwordChecks,
+    passwordRuleText,
     error,
     sending,
     countdown,

@@ -40,6 +40,15 @@
       "weak": "弱",
       "medium": "中",
       "strong": "强"
+    },
+    "passwordRule": "密码需{requirements}，例如 Abc12345",
+    "passwordMissing": "密码还缺：{missing}。请补上后再注册，例如 Abc12345",
+    "passwordChecks": {
+      "length": "至少 {min} 位",
+      "upper": "大写字母（如 A）",
+      "lower": "小写字母（如 a）",
+      "number": "数字（如 1）",
+      "special": "特殊字符（如 !）"
     }
   },
   "error": {

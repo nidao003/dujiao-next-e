@@ -90,6 +90,7 @@ type Handler struct {
 	google         GoogleAuthPublic
 	googleFallback GoogleAuthFallback
 	overlay        ResellerOverlay
+	passwordPolicy map[string]interface{}
 }
 
 func NewHandler(
@@ -125,6 +126,15 @@ func NewHandler(
 	}
 }
 
+// WithPasswordPolicy 下发注册密码规则，前台常驻提示与后端校验保持一致。
+func (h *Handler) WithPasswordPolicy(minLength int, upper, lower, number, special bool) *Handler {
+	h.passwordPolicy = map[string]interface{}{
+		"min_length": minLength, "require_upper": upper, "require_lower": lower,
+		"require_number": number, "require_special": special,
+	}
+	return h
+}
+
 // GetConfig 获取全局配置。
 func (h *Handler) GetConfig(c *gin.Context) {
 	defaults := map[string]interface{}{
@@ -147,6 +157,9 @@ func (h *Handler) GetConfig(c *gin.Context) {
 	var cached map[string]interface{}
 	if hit, err := h.cache.GetJSON(c.Request.Context(), cacheKey, &cached); err == nil && hit {
 		cached["nav_config"] = settingsapp.PublicNavConfig(cached["nav_config"], settingsapp.NavbarQuickSearchEnabled(cached))
+		if h.passwordPolicy != nil {
+			cached["password_policy"] = h.passwordPolicy
+		}
 		respondConfig(c, cached)
 		return
 	}
@@ -206,6 +219,9 @@ func (h *Handler) GetConfig(c *gin.Context) {
 	data["smtp_enabled"] = h.settings.GetSMTPEnabled()
 	registrationEnabled, _ := h.settings.GetRegistrationEnabled(true)
 	emailVerificationEnabled, _ := h.settings.GetEmailVerificationEnabled(true)
+	if h.passwordPolicy != nil {
+		data["password_policy"] = h.passwordPolicy
+	}
 	data["registration_enabled"] = registrationEnabled
 	data["email_verification_enabled"] = emailVerificationEnabled
 	inviteOnly, _ := h.settings.GetRegistrationInviteOnly()
