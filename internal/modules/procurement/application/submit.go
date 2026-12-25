@@ -12,6 +12,9 @@ import (
 	"github.com/dujiao-next/internal/logger"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
+	"github.com/dujiao-next/internal/shared/lossguard"
+
+	"github.com/shopspring/decimal"
 )
 
 // 上游钱包余额不足的等待上限与最小重试间隔：充值多为人工操作，给足约 48 小时
@@ -70,6 +73,16 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		return nil // 永久性错误，不重试
 	}
 	item := localOrder.Items[0]
+
+	// 亏损护栏：尚未在上游成单时，实付扣成本/返利/通道费后利润低于阈值
+	// 禁止采购（不扣上游），转人工：客服告知没货，退款由管理员确认
+	// （站内余额或人工原路，不自动退支付宝）。已成上游单的不拦，避免已扣款搁浅。
+	if procOrder.UpstreamOrderID == 0 {
+		if blocked, msg := s.lossGuardBlocked(localOrder, item); blocked {
+			s.rejectProcurement(procOrder, msg)
+			return nil
+		}
+	}
 
 	// acceptUpstreamOrder 把已在上游成单的采购单推进到 accepted 并入队轮询。
 	// 下单成功、上游已有活单（重投前核实 / 失败响应带活单）三路共用。
@@ -491,4 +504,42 @@ func parseRetryIntervals(raw string) []time.Duration {
 		return []time.Duration{30 * time.Second, 60 * time.Second, 300 * time.Second}
 	}
 	return intervals
+}
+
+// lossGuardBlocked 计算订单利润，低于阈值返回拦截与告警文案。
+// 读取返利/通道费失败时不拦截（宁放行不误拦已付正常单），但留日志。
+func (s *Service) lossGuardBlocked(order *procurementdomain.LocalOrder, item procurementdomain.LocalOrderItem) (bool, string) {
+	cfg := lossguard.FromEnv()
+	if !cfg.Enabled {
+		return false, ""
+	}
+	paid := order.TotalAmount.Decimal
+	qty := item.Quantity
+	if qty <= 0 {
+		qty = 1
+	}
+	cost := item.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(qty)))
+	commission := decimal.Zero
+	fee := cfg.FeeEstimate(paid)
+	if s.lossGuard != nil {
+		c, f, err := s.lossGuard.CommissionAndFee(order.ID, paid)
+		if err != nil {
+			logger.Warnw("procurement_loss_guard_read_failed", "order_id", order.ID, "error", err)
+		} else {
+			commission, fee = c, f
+		}
+	}
+	res := cfg.Evaluate(paid, cost, commission, fee)
+	if !res.Blocked {
+		return false, ""
+	}
+	msg := fmt.Sprintf("loss guard blocked procurement: order %s paid %s cost %s commission %s fee %s profit %s < threshold %s; do not procure/deliver, tell customer out of stock, refund only after admin confirmation (wallet balance or manual original-route, no auto Alipay refund)",
+		order.OrderNo, res.Paid, res.Cost, res.Commission, res.Fee, res.Profit, res.Threshold)
+	logger.Warnw("procurement_loss_guard_blocked",
+		"order_id", order.ID, "order_no", order.OrderNo,
+		"paid", res.Paid.String(), "cost", res.Cost.String(),
+		"commission", res.Commission.String(), "fee", res.Fee.String(),
+		"profit", res.Profit.String(), "threshold", res.Threshold.String(),
+	)
+	return true, msg
 }

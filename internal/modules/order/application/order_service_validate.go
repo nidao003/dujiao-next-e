@@ -10,6 +10,7 @@ import (
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
 	"github.com/dujiao-next/internal/constants"
+	"github.com/dujiao-next/internal/logger"
 	productdomain "github.com/dujiao-next/internal/modules/catalog/product/domain"
 	"github.com/dujiao-next/internal/modules/catalog/product/manualform"
 	couponapp "github.com/dujiao-next/internal/modules/coupon/application"
@@ -20,6 +21,7 @@ import (
 	promotiondomain "github.com/dujiao-next/internal/modules/promotion/domain"
 	"github.com/dujiao-next/internal/shared/jsonmap"
 	"github.com/dujiao-next/internal/shared/jsonslice"
+	"github.com/dujiao-next/internal/shared/lossguard"
 	"github.com/dujiao-next/internal/shared/money"
 
 	"github.com/shopspring/decimal"
@@ -382,6 +384,16 @@ func (s *OrderService) buildOrderResult(input orderCreateParams) (*orderBuildRes
 		return nil, ErrInvalidOrderAmount
 	}
 
+	// 亏损护栏（结账前）：逐子单算实付-成本-返利预估-通道费预估，低于阈值
+	// 直接拦下，客户只看到商品不可用（缺货口径），不进入付款。
+	// 分销订单成本口径不同，跳过；返利仅在带推广归因时预估，
+	// 无归因的绑定返利由付款后护栏兜底。
+	if !resellerOrder {
+		if err := s.checkLossGuard(input, plans); err != nil {
+			return nil, err
+		}
+	}
+
 	return &orderBuildResult{
 		Plans:                   plans,
 		OrderItems:              orderItems,
@@ -577,4 +589,70 @@ func FillOrdersItemsFromChildren(orders []orderdomain.Order) {
 	for i := range orders {
 		FillOrderItemsFromChildren(&orders[i])
 	}
+}
+
+// checkLossGuard 结账前亏损拦截。
+func (s *OrderService) checkLossGuard(input orderCreateParams, plans []childOrderPlan) error {
+	cfg := lossguard.FromEnv()
+	if !cfg.Enabled {
+		return nil
+	}
+	hasAffiliate := strings.TrimSpace(input.AffiliateCode) != "" || strings.TrimSpace(input.AffiliateVisitorKey) != ""
+	globalRate := decimal.Zero
+	if hasAffiliate && s.settingService != nil {
+		if setting, err := s.settingService.GetAffiliateSetting(); err == nil && setting.Enabled {
+			globalRate = decimal.NewFromFloat(setting.CommissionRate).Round(2)
+		}
+	}
+	for _, plan := range plans {
+		paid := plan.TotalAmount.Sub(plan.CouponDiscount).Round(2)
+		if paid.LessThan(decimal.Zero) {
+			paid = decimal.Zero
+		}
+		qty := plan.Item.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		cost := plan.Item.CostPrice.Decimal.Mul(decimal.NewFromInt(int64(qty)))
+		commission := decimal.Zero
+		if hasAffiliate {
+			rate := resolveLossGuardAffiliateRate(plan.SKU, plan.Product, globalRate)
+			commission = paid.Mul(rate).Div(decimal.NewFromInt(100)).Round(2)
+		}
+		res := cfg.Evaluate(paid, cost, commission, cfg.FeeEstimate(paid))
+		if res.Blocked {
+			logger.Warnw("order_loss_guard_blocked_checkout",
+				"product_id", plan.Item.ProductID, "sku_id", plan.Item.SKUID,
+				"paid", res.Paid.String(), "cost", res.Cost.String(),
+				"commission", res.Commission.String(), "fee", res.Fee.String(),
+				"profit", res.Profit.String(), "threshold", res.Threshold.String(),
+			)
+			return ErrProductNotAvailable
+		}
+	}
+	return nil
+}
+
+// resolveLossGuardAffiliateRate 与返利结算同口径：SKU → 商品 → 全站，显式 0 关闭。
+func resolveLossGuardAffiliateRate(sku *productdomain.ProductSKU, product *productdomain.Product, globalRate decimal.Decimal) decimal.Decimal {
+	clamp := func(r decimal.Decimal) decimal.Decimal {
+		r = r.Round(2)
+		if r.LessThan(decimal.Zero) {
+			return decimal.Zero
+		}
+		if r.GreaterThan(decimal.NewFromInt(100)) {
+			return decimal.NewFromInt(100)
+		}
+		return r
+	}
+	if product != nil && product.AffiliateRatePercent != nil && clamp(product.AffiliateRatePercent.Decimal).IsZero() {
+		return decimal.Zero
+	}
+	if sku != nil && sku.AffiliateRatePercent != nil {
+		return clamp(sku.AffiliateRatePercent.Decimal)
+	}
+	if product != nil && product.AffiliateRatePercent != nil {
+		return clamp(product.AffiliateRatePercent.Decimal)
+	}
+	return clamp(globalRate)
 }

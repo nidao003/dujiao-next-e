@@ -17,6 +17,8 @@ import (
 	"github.com/dujiao-next/internal/constants"
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	siteconnectionapp "github.com/dujiao-next/internal/modules/siteconnection/application"
+	"github.com/dujiao-next/internal/shared/money"
+	"github.com/shopspring/decimal"
 )
 
 // ── SubmitToUpstream tests ──
@@ -584,5 +586,45 @@ func TestSubmitToUpstream_WaitingBalanceCapExhausted_RejectsForManual(t *testing
 	fixture.db.First(&updatedOrder, fixture.order.ID)
 	if updatedOrder.Status != constants.OrderStatusPaid {
 		t.Fatalf("order must roll back to paid, got %q", updatedOrder.Status)
+	}
+}
+
+// 亏损单（实付100 < 成本120）禁止采购：不上游、不扣款，采购单 rejected 转人工。
+func TestSubmitToUpstream_LossGuardBlocks(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	order := createProcTestOrder(t, db, "PROC-LOSS-001", constants.OrderStatusPaid, constants.FulfillmentTypeUpstream)
+	db.Model(&orderdomain.OrderItem{}).Where("order_id = ?", order.ID).
+		Update("cost_price", money.FromDecimal(decimal.NewFromInt(120)))
+
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	connSvc := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connSvc.Create(siteconnectionapp.CreateInput{
+		Name: "test-upstream", BaseURL: server.URL, ApiKey: "key", ApiSecret: "secret",
+		Protocol: constants.ConnectionProtocolDujiaoNext,
+	})
+	if err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	proc := createTestProcurementOrder(t, db, conn.ID, order.ID, order.OrderNo, "pending")
+	svc := newTestProcurementService(db, connSvc)
+	if err := svc.SubmitToUpstream(proc.ID); err != nil {
+		t.Fatalf("SubmitToUpstream: %v", err)
+	}
+	if hits.Load() != 0 {
+		t.Fatalf("upstream must not be called for loss order, hits=%d", hits.Load())
+	}
+	var updated ProcurementOrder
+	db.First(&updated, proc.ID)
+	if updated.Status != constants.ProcurementStatusRejected {
+		t.Fatalf("expected rejected, got %q", updated.Status)
+	}
+	if !strings.Contains(updated.ErrorMessage, "loss guard") {
+		t.Fatalf("error_message should mention loss guard, got %q", updated.ErrorMessage)
 	}
 }

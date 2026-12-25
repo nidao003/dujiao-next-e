@@ -17,6 +17,7 @@ type Options struct {
 	DownstreamCallback procurementcontract.DownstreamCallbackEnqueuer
 	BotNotifier        procurementcontract.BotFulfillmentNotifier
 	Notifications      procurementcontract.FailureNotifier
+	LossGuard          procurementcontract.LossGuardReader
 }
 
 type Service struct {
@@ -30,6 +31,7 @@ type Service struct {
 	downstreamCallback procurementcontract.DownstreamCallbackEnqueuer
 	botNotifier        procurementcontract.BotFulfillmentNotifier
 	notifications      procurementcontract.FailureNotifier
+	lossGuard          procurementcontract.LossGuardReader
 	// alertLastSent 告警节流的进程内兜底（string -> time.Time）：缓存未启用时
 	// SetNX 恒返回 true，靠它避免轮询把同一告警刷屏；跨进程节流仍靠缓存。
 	alertLastSent sync.Map
@@ -43,6 +45,6 @@ func NewService(options Options) *Service {
 		mappingRepo: options.ProductMappings, skuMapRepo: options.SKUMappings,
 		connections: options.Connections, queue: options.Queue,
 		orderLifecycle: options.OrderLifecycle, downstreamCallback: options.DownstreamCallback,
-		botNotifier: options.BotNotifier, notifications: options.Notifications,
+		botNotifier: options.BotNotifier, notifications: options.Notifications, lossGuard: options.LossGuard,
 	}
 }

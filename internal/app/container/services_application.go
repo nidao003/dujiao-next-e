@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 
+	lossguardbootstrap "github.com/dujiao-next/internal/bootstrap/lossguard"
 	"github.com/dujiao-next/internal/logger"
 	"github.com/dujiao-next/internal/modules/content/infrastructure/gormstore"
 	"github.com/dujiao-next/internal/platform/database/gormdb"
@@ -131,6 +132,7 @@ func (c *Container) initApplicationServices() {
 		SettingService:        c.SettingService,
 		DefaultEmailConfig:    c.Config.Email,
 		ExternalIdentityStore: c.ExternalIdentityStore,
+		LossGuard:             lossguardbootstrap.New(c.AffiliateRepo, c.PaymentStore),
 	})
 	c.CardSecretService = cardsecretapp.NewService(cardsecretapp.ServiceOptions{
 		Secrets:      c.CardSecretRepo,
